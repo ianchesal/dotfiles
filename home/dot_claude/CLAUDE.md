@@ -95,6 +95,17 @@ To hand off:
 - Before deep root-cause analysis, run `git pull` (or confirm working tree is current) so the investigation isn't based on stale code
 - When debugging hard-to-reproduce issues (e.g., post-sleep hangs, race conditions), explicitly state the hypothesis being tested and ask the user to verify the fix BEFORE moving to the next attempt—avoid stacking speculative fixes
 
+## Verify before posting findings others will act on
+- Before anything you post to Slack, a ticket, an incident or a PR states that something is broken, muted, missing
+  or misconfigured, confirm the claim directly against the source of truth. A summary field, a search result or an
+  inference from a proxy value is not proof. People act on these posts, and a false finding sends them investigating
+  things that are fine. If you can't verify a claim, label it unverified in the post itself
+- Datadog example (INC-1861, 2026-11-30): the monitor search returns `muted_until_ts` when *any* group is under a
+  downtime, not only when the whole monitor is muted. Reporting nine monitors as "fully muted" from that field was
+  wrong; only one was. Check real scopes with `v1 MonitorsApi.getMonitor({monitorId, withDowntimes: true})` →
+  `matchingDowntimes[].scope` before calling a monitor muted. Likewise check a dashboard widget's aggregation
+  (`sum:` vs `max:`) and look for duplicate series before trusting its number
+
 ## Editing Notes & Documents
 - When the user provides a name, company, or proper noun, verify spelling against existing context (prior notes, calendar entries) before propagating it across a document
 
