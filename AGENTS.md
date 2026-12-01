@@ -776,7 +776,11 @@ This file provides guidance to AI agents working on this repository.
 - In interactive zsh, `claude` is a function (`zshrc.d/ai.zsh`) that runs
   `claude-oracle` when `~/.work_machine` exists and the plain binary otherwise.
   On a work machine with no `claude-oracle` it refuses rather than fall back to
-  the direct API; `command claude` bypasses it. Non-shell launchers (herdr's
+  the direct API. `claude-direct` (same file) is the way around the gateway on
+  purpose: it unsets the gateway env (`ANTHROPIC_BASE_URL`, `ANTHROPIC_MODEL`,
+  `ANTHROPIC_CUSTOM_HEADERS`, `ENABLE_TOOL_SEARCH`) before `command claude`,
+  because claude exports its `--settings` env to children and a bare `command
+  claude` run from inside an Oracle session inherits it. Non-shell launchers (herdr's
   `agent start --kind claude`) never see the function, which is why
   `add-worktree.sh` types `claude-oracle` into the pane itself
 

@@ -7,17 +7,32 @@ CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=true
 # sessions go through the Oracle gateway without having to remember the name.
 # claude-oracle is a function in the unmanaged ~/.zsh_local and itself calls
 # `command claude`, so this cannot recurse. If it is missing on a work machine,
-# refuse rather than silently fall back to the direct API. Everywhere else, and
-# for `command claude`, this is the plain binary.
+# refuse rather than silently fall back to the direct API. Everywhere else this
+# is the plain binary; `claude-direct` (below) skips the gateway on purpose.
 claude() {
   if [[ -f "${HOME}/.work_machine" ]]; then
     if (( ${+functions[claude-oracle]} || ${+commands[claude-oracle]} )); then
       claude-oracle "$@"
     else
-      print -u2 'claude: work machine but no claude-oracle defined (check ~/.zsh_local); use `command claude` to bypass'
+      print -u2 'claude: work machine but no claude-oracle defined (check ~/.zsh_local); use `claude-direct` to bypass'
       return 1
     fi
   else
     command claude "$@"
   fi
+}
+
+# The plain binary against the direct API, never the Oracle gateway, on any
+# machine. claude-oracle routes through `--settings ~/.claude/oracle-gateway.json`
+# (whose env block sets ANTHROPIC_BASE_URL, ANTHROPIC_MODEL, ENABLE_TOOL_SEARCH)
+# plus ANTHROPIC_CUSTOM_HEADERS, and claude exports all of those to its child
+# processes. So `command claude` alone is not enough from a shell inside an
+# Oracle session (a `!` command, a pane a claude spawned): it would inherit the
+# gateway. Strip them in a subshell; auth is whatever /login or
+# ANTHROPIC_API_KEY gives the plain binary.
+claude-direct() {
+  (
+    unset ANTHROPIC_BASE_URL ANTHROPIC_MODEL ANTHROPIC_CUSTOM_HEADERS ENABLE_TOOL_SEARCH
+    command claude "$@"
+  )
 }
