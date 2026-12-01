@@ -1,5 +1,13 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
+# Install the gcloud CLI from Google's official archive into ~/google-cloud-sdk
+install:
+    "$REPO/script/gcloud-sdk" install
+
+# Remove ~/google-cloud-sdk, keeping ~/.config/gcloud logins (FORCE=1 skips the prompt)
+uninstall:
+    "$REPO/script/gcloud-sdk" uninstall
+
 # Update the gcloud CLI components
 update:
     #!/usr/bin/env bash

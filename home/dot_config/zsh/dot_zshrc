@@ -121,6 +121,11 @@ zinit wait lucid depth=1 light-mode for \
 # zinit snippet OMZP::sudo
 # zinit snippet OMZP::archlinux
 # zinit snippet OMZP::aws
+# The gcloud plugin trusts an inherited CLOUDSDK_HOME without checking it, so a
+# stale export (an SDK since moved or deleted, frozen into a long-lived herdr or
+# tmux server's environment) would hide gcloud. Drop it so the plugin searches
+# again, starting at ~/google-cloud-sdk (see docs/tools/gcloud.md).
+[[ -n "${CLOUDSDK_HOME:-}" && ! -d "$CLOUDSDK_HOME" ]] && unset CLOUDSDK_HOME
 zinit snippet OMZP::gcloud
 zinit snippet OMZP::kubectl
 zinit snippet OMZP::kubectx

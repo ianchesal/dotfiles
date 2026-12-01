@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+#
+# Install or uninstall the Google Cloud CLI from Google's official archive.
+#
+# The SDK goes to ~/google-cloud-sdk, the first place the OMZ gcloud plugin
+# (`zinit snippet OMZP::gcloud` in .zshrc) looks. The plugin then puts it on PATH
+# and wires completion, and it wins over any brew, apt or snap copy on the box.
+# Google's install.sh is run with every rc-editing option off: with ZDOTDIR set,
+# the ~/.zshrc it would edit is never read anyway (see docs/tools/gcloud.md).
+#
+# Usage:
+#   gcloud-sdk install      download, extract and set up the SDK; no-op if present
+#   gcloud-sdk uninstall    remove the SDK, prompting once first
+#   gcloud-sdk platform     print the archive platform for this machine
+#
+# Environment:
+#   FORCE=1                 skip the uninstall prompt
+#   GCLOUD_SDK_DIR          install location (default: ~/google-cloud-sdk)
+#   GCLOUD_DOWNLOAD_BASE    where archives are fetched from -- test seam
+#   GCLOUD_UNAME_S          stands in for `uname -s` -- test seam
+#   GCLOUD_UNAME_M          stands in for `uname -m` -- test seam
+#
+# Uninstall leaves ~/.config/gcloud (credentials, configurations) alone and
+# says so: losing a login is the wrong side effect of removing a binary.
+
+set -euo pipefail
+
+sdk_dir=${GCLOUD_SDK_DIR:-$HOME/google-cloud-sdk}
+download_base=${GCLOUD_DOWNLOAD_BASE:-https://dl.google.com/dl/cloudsdk/channels/rapid/downloads}
+config_dir=${CLOUDSDK_CONFIG:-$HOME/.config/gcloud}
+
+say() { printf '\033[%sm%s\033[0m\n' "$1" "$2"; }
+die() {
+  say 31 "$1" >&2
+  exit 1
+}
+
+# Google's archive names: darwin-arm, darwin-x86_64, linux-x86_64, linux-arm.
+# Linux ARM64 is `linux-arm`; there is no aarch64/arm64 archive.
+platform() {
+  local os arch
+  case ${GCLOUD_UNAME_S:-$(uname -s)} in
+    Darwin) os=darwin ;;
+    Linux) os=linux ;;
+    *) die "Unsupported OS: ${GCLOUD_UNAME_S:-$(uname -s)}" ;;
+  esac
+  case ${GCLOUD_UNAME_M:-$(uname -m)} in
+    arm64 | aarch64) arch=arm ;;
+    x86_64 | amd64) arch=x86_64 ;;
+    *) die "Unsupported architecture: ${GCLOUD_UNAME_M:-$(uname -m)}" ;;
+  esac
+  printf '%s-%s\n' "$os" "$arch"
+}
+
+install_sdk() {
+  if [ -e "$sdk_dir" ]; then
+    say 33 "gcloud SDK already installed at $sdk_dir, skipping (just gcloud::update keeps it current)"
+    exit 0
+  fi
+  local plat url tmp
+  plat=$(platform)
+  url=$download_base/google-cloud-cli-$plat.tar.gz
+  tmp=$(mktemp -d)
+  # shellcheck disable=SC2064 # expand now: tmp is local
+  trap "rm -rf '$tmp'" EXIT
+
+  say 32 "Install: gcloud SDK ($plat) -> $sdk_dir"
+  # Download and extract into scratch first, then move into place, so a failed
+  # download never leaves a half-populated ~/google-cloud-sdk behind -- the
+  # plugin would find it and the next install would skip it.
+  curl -fsSL --proto '=https,file' -o "$tmp/sdk.tar.gz" "$url"
+  tar -xzf "$tmp/sdk.tar.gz" -C "$tmp"
+  [ -x "$tmp/google-cloud-sdk/install.sh" ] || die "Archive from $url has no google-cloud-sdk/install.sh"
+  mkdir -p "$(dirname "$sdk_dir")"
+  mv "$tmp/google-cloud-sdk" "$sdk_dir"
+
+  # stdin closed: install.sh must never stop for a question.
+  "$sdk_dir/install.sh" --quiet --path-update=false --command-completion=false \
+    --usage-reporting=false </dev/null
+
+  if [ -x /usr/bin/gcloud ]; then
+    say 33 "Note: /usr/bin/gcloud (system package) is also present; zsh puts $sdk_dir/bin ahead of it"
+  fi
+  say 32 'Done. Open a new shell (exec zsh) to pick it up.'
+}
+
+uninstall_sdk() {
+  if [ ! -e "$sdk_dir" ]; then
+    say 33 "Nothing to uninstall -- no gcloud SDK at $sdk_dir"
+    exit 0
+  fi
+  # This is an rm -rf of a path an env var can set. Refuse anything that is not
+  # recognisably an SDK, so a stray GCLOUD_SDK_DIR=$HOME can't take the home dir.
+  if [ ! -f "$sdk_dir/bin/gcloud" ] || [ ! -f "$sdk_dir/install.sh" ]; then
+    die "Refusing to remove $sdk_dir -- it does not look like a gcloud SDK (no bin/gcloud and install.sh)"
+  fi
+
+  if [ "${FORCE:-}" != 1 ]; then
+    [ -t 0 ] || die 'Refusing to uninstall without a terminal to confirm on; rerun with FORCE=1'
+    local reply
+    read -r -p "Remove the gcloud SDK at $sdk_dir? [y/N] " reply
+    case $reply in
+      y | Y | yes | YES) ;;
+      *)
+        say 33 'Left in place.'
+        exit 0
+        ;;
+    esac
+  fi
+
+  rm -rf "$sdk_dir"
+  say 32 "Removed $sdk_dir"
+  if [ -d "$config_dir" ]; then
+    say 33 "Kept $config_dir (logins and configurations). Delete it yourself to sign out everywhere."
+  fi
+  say 33 'Open a new shell (exec zsh) so PATH forgets it.'
+}
+
+case ${1:-} in
+  install) install_sdk ;;
+  uninstall) uninstall_sdk ;;
+  platform) platform ;;
+  *) die "Usage: ${0##*/} install|uninstall|platform" ;;
+esac
