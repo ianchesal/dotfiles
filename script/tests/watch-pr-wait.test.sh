@@ -28,7 +28,8 @@ check() {
 # A fake gh. Each `pr view` is one poll and bumps $FIX/polls. Every call
 # answers from $FIX/<name>.<poll>.json, falling back to the nearest earlier
 # poll's file and then to $FIX/<name>.json, and applies --jq to it the way gh
-# does (strings raw, objects compact).
+# does (strings raw, objects compact). A commit's status history also bumps
+# $FIX/status-calls, so a test can check it was never fetched.
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
@@ -47,6 +48,7 @@ case "$*" in
   *'/issues/'*'/comments '*) name=issues ;;
   *'/reviews '*) name=reviews ;;
   *'/pulls/'*'/comments '*) name=inline ;;
+  *'/commits/'*'/statuses'*) echo x >>"$FIX/status-calls"; name=statuses ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 64 ;;
 esac
 poll=$(cat "$FIX/polls")
@@ -61,8 +63,10 @@ chmod +x "$work/bin/gh"
 
 pr=https://github.com/acme/app/pull/7
 since=2026-11-24T12:00:00Z
+earlier=2026-11-24T11:50:00Z
 before=2026-11-24T11:59:00Z
 after=2026-11-24T12:01:00Z
+later=2026-11-24T12:05:00Z
 
 # view <file> <state> <head> <mergeable> <check>... -- write a `pr view` answer.
 view() {
@@ -82,6 +86,16 @@ run_check() {
 status_check() {
   printf '{"__typename":"StatusContext","context":"%s","state":"%s","startedAt":"%s","targetUrl":"https://bk/%s"}' \
     "$3" "$1" "$2" "$3"
+}
+# posts <file> <context> <state> <created_at>... -- a commit's status history,
+# one post per triple, newest first as GitHub returns it.
+posts() {
+  local file=$1
+  shift
+  while [ "$#" -ge 3 ]; do
+    printf '{"context":"%s","state":"%s","created_at":"%s"}\n' "$1" "$2" "$3"
+    shift 3
+  done | jq -s -c . >"$fix/$file"
 }
 # comment <file> <author> <at> <url> [review state] -- one activity item.
 comment() {
@@ -177,6 +191,62 @@ view view.json OPEN aaa MERGEABLE \
   "$(run_check COMPLETED SUCCESS "$before" build)" "$(run_check COMPLETED SKIPPED "$after" claude)"
 wait_for 0 "$pr" "$since"
 check "a skipped check finishing (comment-triggered workflows) doesn't wake" "8:timeout" "$rc:$out"
+
+# --- commit statuses count from when they entered their current state ---------
+# Some posters re-post an unchanged status on a timer (persona-kubernetes'
+# deploy-freeze sweep). The rollup only carries the latest post's time, so the
+# waiter reads the commit's status history to find when the state last changed.
+freeze=deploy-freeze/rollout
+
+fresh repost
+view view.json OPEN aaa MERGEABLE \
+  "$(run_check COMPLETED SUCCESS "$before" build)" "$(status_check SUCCESS "$later" $freeze)"
+posts statuses.json $freeze success "$later" $freeze success "$before" $freeze pending "$earlier"
+wait_for 0 "$pr" "$since"
+check "re-posting an unchanged status after since doesn't wake" "8:timeout" "$rc:$out"
+
+fresh status-finished
+view view.json OPEN aaa MERGEABLE \
+  "$(run_check COMPLETED SUCCESS "$before" build)" "$(status_check SUCCESS "$later" $freeze)"
+posts statuses.json $freeze success "$later" $freeze pending "$earlier"
+wait_for 0 "$pr" "$since"
+check "a status going pending -> success after since wakes" "0:checks-done pass=2 fail=0" "$rc:$out"
+
+fresh status-flipped
+view view.json OPEN aaa MERGEABLE \
+  "$(run_check COMPLETED SUCCESS "$before" build)" "$(status_check FAILURE "$later" $freeze)"
+posts statuses.json $freeze failure "$later" $freeze success "$after" $freeze success "$before"
+wait_for 0 "$pr" "$since"
+check "a status going success -> failure after since wakes" \
+  "failed $freeze https://bk/$freeze|checks-done pass=1 fail=1" "$(printf '%s' "$out" | tr '\n' '|')"
+
+fresh status-still-failing
+view view.json OPEN aaa MERGEABLE \
+  "$(run_check COMPLETED SUCCESS "$before" build)" "$(status_check FAILURE "$later" $freeze)"
+posts statuses.json $freeze failure "$later" $freeze failure "$before" $freeze success "$earlier"
+wait_for 0 "$pr" "$since"
+check "re-posting a failure that predates since doesn't wake" "8:timeout" "$rc:$out"
+
+fresh run-despite-repost
+view view.json OPEN aaa MERGEABLE \
+  "$(run_check COMPLETED SUCCESS "$after" build)" "$(status_check SUCCESS "$later" $freeze)"
+posts statuses.json $freeze success "$later" $freeze success "$before"
+wait_for 0 "$pr" "$since"
+check "a check run finishing after since still wakes beside a re-posted status" \
+  "0:checks-done pass=2 fail=0" "$rc:$out"
+
+fresh status-pending
+view view.json OPEN aaa MERGEABLE \
+  "$(run_check COMPLETED SUCCESS "$after" build)" "$(status_check PENDING "$later" $freeze)"
+posts statuses.json $freeze pending "$later"
+wait_for 0 "$pr" "$since"
+check "a pending status keeps the waiter waiting" "8:timeout" "$rc:$out"
+
+fresh no-statuses
+view view.json OPEN aaa MERGEABLE "$(run_check COMPLETED SUCCESS "$after" build)"
+wait_for 0 "$pr" "$since"
+check "with no commit statuses, a finished check run wakes" "0:checks-done pass=1 fail=0" "$rc:$out"
+check "and the status history is never fetched" "0" "$(cat "$fix/status-calls" 2>/dev/null | wc -l | tr -d ' ')"
 
 # --- head and mergeability compare with the first poll -----------------------
 fresh head

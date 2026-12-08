@@ -13,7 +13,8 @@
 #   head <sha>                       the head moved while waiting (a push)
 #   conflict                         the PR became unmergeable while waiting
 #   failed <check> <url>             a check failed after `since`
-#   checks-done pass=N fail=M        nothing pending, and a check finished after `since`
+#   checks-done pass=N fail=M        nothing pending, and a check finished (or a
+#                                    commit status changed state) after `since`
 #   comment <author> <url>           a PR comment, by anyone but you
 #   review <author> <STATE> <url>    a review
 #   inline <author> <url>            a line comment or thread reply
@@ -61,8 +62,11 @@ me=$(gh_quiet api user --jq .login) || {
 }
 
 # Writes $work/snap.json: state, head, mergeable, checks[{name,url,at,bucket}]
-# and activity[{kind,author,at,url,state?}]. A check's `at` is when it
-# finished; a commit status has only the time of its latest update.
+# and activity[{kind,author,at,url,state?}]. A check run's `at` is when it
+# finished. A commit status's `at` is when it entered its current state: some
+# posters re-post an unchanged status on a timer (persona-kubernetes'
+# deploy-freeze sweep posts deploy-freeze/rollout every few minutes), and its
+# latest update time would make every re-post look like a newly finished check.
 snapshot() {
   gh_quiet pr view "$pr" --json state,headRefOid,mergeable,statusCheckRollup --jq '{
     state, head: .headRefOid, mergeable,
@@ -70,6 +74,7 @@ snapshot() {
       name: (.name // .context),
       url: (.detailsUrl // .targetUrl // ""),
       at: (.completedAt // .startedAt // ""),
+      status: (.__typename == "StatusContext"),
       bucket: (
         if .__typename == "StatusContext" then
           (if .state == "PENDING" or .state == "EXPECTED" then "pending"
@@ -80,7 +85,23 @@ snapshot() {
         elif .conclusion == "SUCCESS" then "pass"
         else "fail" end)
     }]
-  }' >"$work/view.json" || return 1
+  }' >"$work/rollup.json" || return 1
+  # Every post of a status is kept, newest first. For each context, `at`
+  # becomes the oldest post in its latest run of one state.
+  : >"$work/statuses.json"
+  if jq -e 'any(.checks[]; .status)' "$work/rollup.json" >/dev/null; then
+    gh_quiet api --paginate "repos/$repo/commits/$(jq -r .head "$work/rollup.json")/statuses?per_page=100" \
+      --jq '.[] | {context, state, at: .created_at}' >"$work/statuses.json" || return 1
+  fi
+  jq -n --slurpfile v "$work/rollup.json" --slurpfile st "$work/statuses.json" '
+    ($st | group_by(.context) | map(
+        (sort_by(.at) | reverse) as $s
+        | {key: $s[0].context,
+           value: (first(range(1; $s | length) as $i | select($s[$i].state != $s[0].state) | $s[$i - 1].at)
+                   // $s[-1].at)}
+      ) | from_entries) as $entered
+    | $v[0] | .checks |= map(if .status then .at = ($entered[.name] // .at) else . end | del(.status))
+  ' >"$work/view.json" || return 1
   {
     gh_quiet api --paginate "repos/$repo/issues/$num/comments" \
       --jq '.[] | {kind: "comment", author: .user.login, at: .updated_at, url: .html_url}' &&

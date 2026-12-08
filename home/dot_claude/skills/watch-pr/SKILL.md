@@ -172,3 +172,25 @@ says stop:
 - Set STATUS.md to done, with the outcome.
 - Summarize in a few lines: the fixes pushed (commit URLs), the threads
   answered, and anything still left for Ian.
+
+## Changing this skill
+
+`~/.claude/skills/watch-pr/` is a deployed copy, not the source. chezmoi
+copies it from Ian's dotfiles repo (https://github.com/ianchesal/dotfiles,
+checked out at `~/src/dotfiles`), and the next `chezmoi apply` or `dfu`
+overwrites any edit made here without a word. To fix this skill or `wait.sh`,
+edit the repo:
+
+- `chezmoi source-path ~/.claude/skills/watch-pr/wait.sh` prints the source
+  file: `home/dot_claude/skills/watch-pr/executable_wait.sh` (the `executable_`
+  prefix is what makes the deployed `wait.sh` executable). `SKILL.md` sits
+  beside it.
+- Its tests are `script/tests/watch-pr-wait.test.sh`, which drive the script
+  against a fake `gh` through `GH_BIN`. Add a case for the change, then run them
+  and `just lint` in the repo.
+- Commit as the repo's `AGENTS.md` says, then deploy just this skill with
+  `chezmoi apply ~/.claude/skills/watch-pr`.
+- If the deployed copy was already edited, `chezmoi re-add
+  ~/.claude/skills/watch-pr/wait.sh` copies it back into the repo. It writes the
+  source file without its exec bit, so `chmod +x` it before running the tests
+  (they run it directly) or git records a mode change.
