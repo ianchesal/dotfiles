@@ -387,8 +387,9 @@ This file provides guidance to AI agents working on this repository.
   Tests: `script/tests/herdr-claude-hooks.test.sh`
 - The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr,
   not workmux (November 2026: herdr replaced tmux+workmux as the daily driver). Both
-  dispatchers go through `add-worktree.sh`'s non-interactive inputs (`BRANCH`,
-  `BASE`, `PROMPT_FILE`, `NO_FOCUS=1`), which also records
+  dispatchers, and the `fix-vuln` skill, go through `add-worktree.sh`'s
+  non-interactive inputs (`BRANCH`, `BASE`, `PROMPT_FILE`, `NO_FOCUS=1`, and
+  `LABEL`, which names the new workspace: `fix-vuln` passes `VLN-NNNNN`), which also records
   `branch.<b>.herdr-base`, the branch `/merge` fast-forwards and `/rebase`
   targets (they fall back to `workmux-base`, then `main`). `/merge` ends by
   closing its own workspace, so a coordinator sees the agent go away and

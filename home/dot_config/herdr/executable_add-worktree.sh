@@ -24,13 +24,14 @@
 # (unless one is already set), which is where the /merge and /rebase Claude
 # skills land it.
 #
-# Inputs, for the popup's tests and for the /worktree and coordinator Claude
-# skills, which dispatch through this script non-interactively:
+# Inputs, for the popup's tests and for the /worktree, coordinator and fix-vuln
+# Claude skills, which dispatch through this script non-interactively:
 #   HERDR_BIN   -- herdr executable (default: $HERDR_BIN_PATH, else herdr on PATH)
 #   BRANCH      -- skip the prompt and use this branch
 #   BASE        -- ref to cut a new branch from (default: the main checkout's HEAD)
 #   PROMPT_FILE -- claude's first message tells it to read this file and do the task
 #   NO_FOCUS    -- 1 leaves focus where it is instead of jumping to the new workspace
+#   LABEL       -- name for the new workspace (default: herdr's own; fix-vuln passes VLN-NNNNN)
 #   SHELL       -- the shell asked whether claude-oracle exists (tests point it at a fake)
 
 set -euo pipefail
@@ -119,11 +120,12 @@ fi
 [ -n "$branch" ] || exit 0
 
 base=${BASE:-}
+label=${LABEL:-}
 focus=--focus
 [ "${NO_FOCUS:-}" = 1 ] && focus=--no-focus
 
 out=$("$herdr" worktree create --cwd "$root" --branch "$branch" ${base:+--base "$base"} \
-  --path "${root}__worktrees/${branch//\//-}" "$focus" 2>&1) ||
+  --path "${root}__worktrees/${branch//\//-}" ${label:+--label "$label"} "$focus" 2>&1) ||
   fail "$(jq -r '.error.message' <<<"$out" 2>/dev/null || echo "$out")"
 pane=$(jq -r '.result.root_pane.pane_id' <<<"$out")
 

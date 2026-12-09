@@ -180,6 +180,15 @@ check "PROMPT_FILE becomes claude's first message" "1" \
   "$(grep -c -- '^agent start dispatched --kind claude --pane w3:p1 -- --permission-mode auto Read the task in /tmp/task.md and carry it out.$' "$work/calls" || true)"
 check "reports the agent and pane" "agent dispatched in pane w3:p1" "$(tail -n 1 "$work/out")"
 
+# --- LABEL names the workspace (fix-vuln passes VLN-NNNNN) --------------------
+: >"$work/calls"
+(cd "$repo" && HERDR_CALLS=$work/calls HERDR_BIN=$work/herdr BRANCH=vln-14147 LABEL=VLN-14147 BASE=old \
+  SHELL=$work/shell SHELL_CALLS=$work/shell-calls "$subject" </dev/null >"$work/out" 2>"$work/err")
+check "LABEL reaches herdr as the workspace label" "1" \
+  "$(grep -c -- "^worktree create --cwd $repo --branch vln-14147 --base old --path ${repo}__worktrees/vln-14147 --label VLN-14147 --focus$" "$work/calls" || true)"
+run "$repo" unlabelled
+check "no LABEL passes no --label" "0" "$(grep -c -- '--label' "$work/calls" || true)"
+
 # --- claude-oracle, when the pane's shell has it, replaces claude --------------
 run "$repo" plain
 check "asks an interactive \$SHELL for claude-oracle" "-ic command -v claude-oracle" "$(cat "$work/shell-calls")"
