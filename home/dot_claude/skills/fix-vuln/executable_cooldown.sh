@@ -1,0 +1,175 @@
+#!/usr/bin/env bash
+#
+# The 7-day rule for fix-vuln: pick a patched release that has been public
+# long enough to trust.
+#
+# Usage: cooldown.sh <ecosystem> <package> <current-version> <vulnerable-range>...
+#
+#   ecosystem  npm (case-insensitive)
+#   range      one advisory range in GitHub's vulnerable_version_range form:
+#              comma-separated <, <=, >, >= or = constraints that must all
+#              hold, e.g. '>= 8.0.0, < 8.23.1'. Pass every range of every
+#              advisory on the ticket for this package.
+#
+# A release is patched when it falls in none of the ranges. Prereleases,
+# deprecated and unpublished releases never count. Of the patched releases
+# above the current version, prints one result:
+#
+#   pick <version> <published>                 exit 0: the lowest one in the
+#                                              current major that is at least
+#                                              COOLDOWN_DAYS old
+#   young <version> <published> <eligible>     exit 4: the current major has
+#                                              some, all too young; this is the
+#                                              one that becomes eligible first
+#   other <version> <published>                with exit 4 or 5: the lowest
+#                                              eligible one in a higher major
+#   none                                       exit 3: no patched release
+#
+# Exit 5 means the current major has no patched release at all (the plan
+# path). Dates are UTC YYYY-MM-DD. For 0.x versions the major is the 0.y pair.
+# Exits 1 when a registry fetch fails or answers with something unreadable,
+# 2 on bad arguments.
+#
+# Versions are ordered with sort -V, ranked once, so a package with thousands
+# of releases still answers in one jq pass.
+#
+# Env: COOLDOWN_DAYS (7), NOW epoch seconds (now), CURL_BIN the curl to call
+# (tests point it at a fake).
+
+set -euo pipefail
+
+curl_bin=${CURL_BIN:-curl}
+days=${COOLDOWN_DAYS:-7}
+now=${NOW:-$(date +%s)}
+
+usage() {
+  [ -z "${1:-}" ] || echo "cooldown: $1" >&2
+  echo 'usage: cooldown.sh <ecosystem> <package> <current-version> <vulnerable-range>...' >&2
+  exit 2
+}
+
+fail() {
+  echo "cooldown: $1" >&2
+  exit 1
+}
+
+trim() {
+  local s=$1
+  s=${s#"${s%%[![:space:]]*}"}
+  s=${s%"${s##*[![:space:]]}"}
+  printf '%s' "$s"
+}
+
+version_re='^[0-9][0-9A-Za-z.+-]*$'
+constraint_re='^(<=|>=|<|>|=)[[:space:]]*[vV]?([0-9][0-9A-Za-z.+-]*)$'
+package_re='^[A-Za-z0-9@][A-Za-z0-9@/._-]*$'
+
+# version <raw> -- trimmed, leading v dropped; usage error if it isn't one.
+version() {
+  local v
+  v=$(trim "$1")
+  v=${v#[vV]}
+  [[ $v =~ $version_re ]] || usage "not a version: $1"
+  printf '%s' "$v"
+}
+
+[[ $days =~ ^[0-9]+$ ]] || usage "COOLDOWN_DAYS must be a whole number of days"
+[[ $now =~ ^[0-9]+$ ]] || usage "NOW must be epoch seconds"
+
+[ "$#" -ge 4 ] || usage
+ecosystem=$(trim "$1" | tr '[:upper:]' '[:lower:]')
+package=$(trim "$2")
+current=$(version "$3")
+shift 3
+case $ecosystem in
+  npm) ;;
+  *) usage "unsupported ecosystem: $ecosystem" ;;
+esac
+[[ $package =~ $package_re ]] || usage "not a package name: $package"
+
+# Each range becomes a JSON array of [op, version] pairs. Both are limited to
+# the characters the regexes allow, so building the JSON by hand is safe.
+ranges=
+bounds=()
+for range in "$@"; do
+  pairs=
+  rest=$range
+  while :; do
+    c=$(trim "${rest%%,*}")
+    [[ $c =~ $constraint_re ]] || usage "not a version range: $range"
+    pairs+="${pairs:+,}[\"${BASH_REMATCH[1]}\",\"${BASH_REMATCH[2]}\"]"
+    bounds+=("${BASH_REMATCH[2]}")
+    [[ $rest == *,* ]] || break
+    rest=${rest#*,}
+  done
+  ranges+="${ranges:+,}[$pairs]"
+done
+ranges="[$ranges]"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+case $ecosystem in
+  npm)
+    url="https://registry.npmjs.org/${package//\//%2f}"
+    # Releases are the keys of .versions that have a publish time; the rest of
+    # .time is unpublished versions plus created/modified stamps.
+    adapter='.time as $t | .versions | to_entries[] | select($t[.key] != null)
+      | [.key, ($t[.key] | epoch),
+         (if (.key | test("-")) or ((.value.deprecated // "") != "") then 0 else 1 end)]'
+    ;;
+esac
+
+"$curl_bin" -fsSL --max-time 30 "$url" >"$work/body" 2>"$work/curl-err" ||
+  fail "fetch failed: $url: $(head -n 1 "$work/curl-err")"
+
+# releases: version<TAB>epoch<TAB>stable(1|0)
+jq -r 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; '"$adapter"' | @tsv' \
+  "$work/body" >"$work/releases" 2>/dev/null ||
+  fail "unreadable response from $url"
+
+# One sort -V over every version in play gives each a rank; jq then compares
+# ranks. uniq, not sort -u: two different strings that sort as equal must both
+# keep a rank.
+{
+  cut -f1 "$work/releases"
+  printf '%s\n' "$current" "${bounds[@]}"
+} | sort -V | uniq >"$work/order"
+jq -R -s 'split("\n") | map(select(length > 0)) | to_entries | map({key: .value, value: .key}) | from_entries' \
+  "$work/order" >"$work/ranks"
+
+jq -n -r --rawfile releases "$work/releases" --slurpfile ranks "$work/ranks" \
+  --argjson ranges "$ranges" --arg current "$current" \
+  --argjson now "$now" --argjson days "$days" '
+  ($ranks[0]) as $rank
+  | def r: $rank[.];
+    def major: split(".") as $p | if $p[0] == "0" then "0.\($p[1] // "")" else $p[0] end;
+    def day: strftime("%Y-%m-%d");
+    def holds($c): r as $x | ($c[1] | r) as $b
+      | if $c[0] == "<" then $x < $b elif $c[0] == "<=" then $x <= $b
+        elif $c[0] == ">" then $x > $b elif $c[0] == ">=" then $x >= $b
+        else $x == $b end;
+    def vulnerable: . as $v | any($ranges[]; all(.[]; . as $c | $v | holds($c)));
+  ($days * 86400) as $win
+  | ($current | major) as $maj
+  | ($current | r) as $cr
+  | [$releases | split("\n")[] | select(length > 0) | split("\t")
+     | {v: .[0], t: (.[1] | tonumber), stable: (.[2] == "1")}
+     | select(.stable and (.v | r) > $cr and (.v | vulnerable | not))
+     | . + {rank: (.v | r), maj: (.v | major), old: ($now - .t >= $win)}] as $cand
+  | ($cand | map(select(.maj == $maj))) as $same
+  | ($same | map(select(.old)) | sort_by(.rank) | first) as $pick
+  | ($cand | map(select(.maj != $maj and .old)) | sort_by(.rank) | first) as $other
+  | (if $other then ["other \($other.v) \($other.t | day)"] else [] end) as $other_line
+  | if ($cand | length) == 0 then ["none", 3]
+    elif $pick then ["pick \($pick.v) \($pick.t | day)", 0]
+    elif ($same | length) > 0 then
+      ($same | sort_by(.t, .rank) | first) as $y
+      | ["young \($y.v) \($y.t | day) \($y.t + $win | day)"] + $other_line + [4]
+    else $other_line + [5]
+    end
+  | .[]' >"$work/result" 2>"$work/jq-err" ||
+  fail "could not compare versions: $(head -n 1 "$work/jq-err")"
+
+sed '$d' "$work/result"
+exit "$(tail -n 1 "$work/result")"
