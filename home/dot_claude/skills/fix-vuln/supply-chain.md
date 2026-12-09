@@ -29,7 +29,8 @@ Conventions:
   each locked copy of each package on its own, and give `cooldown.sh` every
   range of every advisory on the ticket for that package.
 - `[PRELIMINARY]` in the title: a maintainer published the advisory and GitHub
-  hasn't reviewed it. Run section 2's check before anything else (step 3).
+  hasn't reviewed it. Section 2's check is step 3's check 4, so it runs before
+  the 7-day rule.
 - `scsm-dev-only`: a dev dependency. Same rules; say so in the PR body, and
   when you ask Ian about the ticket.
 - `scsm-deferred`: its meaning is unverified. Never act on it: don't skip or

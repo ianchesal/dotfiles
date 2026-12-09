@@ -91,6 +91,9 @@ plan-path outcome in step 1 or 3 carries on through step 4 to step 7. When it
 names several repos, or none, plan in this session (step 7) and write no
 STATUS.md here, since this directory may be another task's checkout. The agreed
 plan says which worktrees to make, and each one's prompt file carries the plan.
+A session started in one of those worktrees with that plan doesn't plan again:
+it keeps a STATUS.md as usual and builds its repo's part, from step 2 on, for
+that repo alone.
 
 ## Step 2: Find the checkout and where the ticket stands
 
@@ -312,7 +315,11 @@ reasoning (as a `fix-vuln: plan` comment) and move the ticket to Wont Fix.
 When `watch-pr` finishes with the PR merged:
 
 1. Move the ticket to **Awaiting Deployment** (the `Merge` transition) unless
-   the SCSM bot already has.
+   the SCSM bot already has. A ticket whose agreed plan spans several repos
+   moves only when the last of its PRs merges: check each other repo's
+   `vln-NNNNN` PR with `gh pr list --repo <owner/repo> --head vln-NNNNN --state all --json url,state`,
+   and while any is still open, leave the status and name the open ones in the
+   `fix-vuln: merged` comment.
 2. Post a `fix-vuln: merged` comment, unless an earlier run already did: merged
    and awaiting deployment, the PR URL, the merge commit URL
    (`https://github.com/owner/repo/commit/<sha>`), and one line on why the fix
