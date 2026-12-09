@@ -37,6 +37,23 @@ Ask Ian first, and keep the waiter armed while he answers, when:
 - Someone else pushed to the branch and you have local commits that aren't on it.
 - A fix needs access you don't have.
 
+## When another skill starts the watch
+
+A skill that opens a PR as part of a larger job (such as `fix-vuln`) can ask
+for either or both of these when it starts the watch. Write the ones it asked
+for into STATUS.md next to the PR, so a resumed session keeps them.
+
+- **Re-arm until merged or closed.** A `timeout` never ends the watch. Re-arm
+  after every one until `state MERGED` or `state CLOSED`, or until Ian says
+  stop. After the second timeout in a row, tell Ian once that the PR has been
+  quiet for 24 hours and is still being watched.
+- **Pre-push check.** The caller names a check. Run it before every push to
+  the PR's branch, including the fixes from steps 4 and 5. If it fails, don't
+  push: do what the caller said for that case, or ask Ian.
+
+When a caller started the watch, step 7 goes on to the caller's next step (for
+`fix-vuln`, its hand-off at merge) instead of ending the work there.
+
 ## 1. Set up
 
 - Set `pr=<the PR's full URL>`. Put it in STATUS.md with what you are watching
@@ -76,7 +93,7 @@ Then handle every line the waiter printed:
 | `head <sha>` | Compare with `git rev-parse HEAD`. If it's your own push, nothing to do. If someone else pushed, `git pull --ff-only` before you change anything, and tell Ian who pushed |
 | `conflict` | Ask Ian (above) |
 | `state MERGED` or `state CLOSED` | Step 7 |
-| `timeout` (exit 8) | Twelve quiet hours. Re-arm once; a second timeout in a row ends the watch (step 7) |
+| `timeout` (exit 8) | Twelve quiet hours. Re-arm once; a second timeout in a row ends the watch (step 7), unless a calling skill asked to re-arm until merged or closed (see When another skill starts the watch) |
 | Anything else (non-zero exit, no output) | Re-arm once. If it fails again, give Ian its stderr and end the watch |
 
 Then re-arm (step 2) with the `since` you took at the top of the wake, so
@@ -164,8 +181,8 @@ later wakes unless something changed.
 
 ## 7. Finish
 
-When the PR is merged or closed, after a second quiet timeout, or when Ian
-says stop:
+When the PR is merged or closed, after a second quiet timeout (unless a calling
+skill asked to re-arm until merged or closed), or when Ian says stop:
 
 - Stop the waiter if it is still running.
 - Close the `pr-checks` pane you created.
