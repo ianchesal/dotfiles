@@ -6,14 +6,21 @@
 # Usage: cooldown.sh <ecosystem> <package> <current-version> <vulnerable-range>...
 #
 #   ecosystem  npm, rubygems or pypi (case-insensitive)
-#   range      one advisory range in GitHub's vulnerable_version_range form:
+#   range      advisory ranges in GitHub's vulnerable_version_range form:
 #              comma-separated <, <=, >, >= or = constraints that must all
-#              hold, e.g. '>= 8.0.0, < 8.23.1'. Pass every range of every
+#              hold, e.g. '>= 8.0.0, < 8.23.1'. One range per line; an
+#              argument may hold several lines (a "$(gh api ...)" capture),
+#              but must hold at least one range. Pass every range of every
 #              advisory on the ticket for this package.
 #
 # A release is patched when it falls in none of the ranges. Prereleases, and
-# deprecated, yanked or unpublished releases, never count. Of the patched releases
-# above the current version, prints one result:
+# deprecated, yanked or unpublished releases, never count. Prints one result:
+#
+#   clean <version>                            exit 0: the current version is
+#                                              in none of the ranges; this copy
+#                                              needs nothing
+#
+# Otherwise, of the patched releases above the current version:
 #
 #   pick <version> <published>                 exit 0: the lowest one in the
 #                                              current major that is at least
@@ -34,10 +41,12 @@
 #
 #   ok <version> <published>                   exit 0: at least COOLDOWN_DAYS old
 #   young <version> <published> <eligible>     exit 4: too young
-#   missing <version>                          exit 3: the registry doesn't list it
+#   missing <version>                          exit 3: the registry doesn't list
+#                                              it, or the package (HTTP 404: a
+#                                              private package)
 #
 # Both modes exit 1 when a registry fetch fails or answers with something
-# unreadable, and 2 on bad arguments.
+# unreadable or with no releases at all, and 2 on bad arguments.
 #
 # Versions are ordered with sort -V, ranked once, so a package with thousands
 # of releases still answers in one jq pass.
@@ -108,18 +117,24 @@ esac
 # the characters the regexes allow, so building the JSON by hand is safe.
 ranges=
 bounds=()
-for range in "$@"; do
-  pairs=
-  rest=$range
-  while :; do
-    c=$(trim "${rest%%,*}")
-    [[ $c =~ $constraint_re ]] || usage "not a version range: $range"
-    pairs+="${pairs:+,}[\"${BASH_REMATCH[1]}\",\"${BASH_REMATCH[2]}\"]"
-    bounds+=("${BASH_REMATCH[2]}")
-    [[ $rest == *,* ]] || break
-    rest=${rest#*,}
-  done
-  ranges+="${ranges:+,}[$pairs]"
+for arg in "$@"; do
+  found=
+  while IFS= read -r range; do
+    [ -n "$(trim "$range")" ] || continue
+    found=1
+    pairs=
+    rest=$range
+    while :; do
+      c=$(trim "${rest%%,*}")
+      [[ $c =~ $constraint_re ]] || usage "not a version range: $range"
+      pairs+="${pairs:+,}[\"${BASH_REMATCH[1]}\",\"${BASH_REMATCH[2]}\"]"
+      bounds+=("${BASH_REMATCH[2]}")
+      [[ $rest == *,* ]] || break
+      rest=${rest#*,}
+    done
+    ranges+="${ranges:+,}[$pairs]"
+  done <<<"$arg"
+  [ -n "$found" ] || usage "an argument holds no version range"
 done
 ranges="[$ranges]"
 
@@ -155,13 +170,21 @@ case $ecosystem in
     ;;
 esac
 
-"$curl_bin" -fsSL --max-time 30 "$url" >"$work/body" 2>"$work/curl-err" ||
+status=$("$curl_bin" -fsSL --max-time 30 -o "$work/body" -w '%{http_code}' "$url" 2>"$work/curl-err") || {
+  if [ "$mode" = age ] && [ "$status" = 404 ]; then
+    echo "missing $current"
+    exit 3
+  fi
   fail "fetch failed: $url: $(head -n 1 "$work/curl-err")"
+}
 
 # releases: version<TAB>epoch<TAB>stable(1|0)
 jq -r 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; '"$adapter"' | @tsv' \
   "$work/body" >"$work/releases" 2>/dev/null ||
   fail "unreadable response from $url"
+# jq reads an empty body as no input at all: a proxy answering 200 with
+# nothing must not look like a package with no fix.
+[ -s "$work/releases" ] || fail "no releases in the response from $url"
 
 # finish -- print $work/result's lines but the last, then exit with the last.
 finish() {
@@ -216,7 +239,8 @@ jq -n -r --rawfile releases "$work/releases" --slurpfile ranks "$work/ranks" \
   | ($same | map(select(.old)) | sort_by(.rank) | first) as $pick
   | ($cand | map(select(.maj != $maj and .old)) | sort_by(.rank) | first) as $other
   | (if $other then ["other \($other.v) \($other.t | day)"] else [] end) as $other_line
-  | if ($cand | length) == 0 then ["none", 3]
+  | if ($current | vulnerable | not) then ["clean \($current)", 0]
+    elif ($cand | length) == 0 then ["none", 3]
     elif $pick then ["pick \($pick.v) \($pick.t | day)", 0]
     elif ($same | length) > 0 then
       ($same | sort_by(.t, .rank) | first) as $y

@@ -28,7 +28,8 @@ Beside this file: `supply-chain.md` for `supply-chain` tickets,
 - **Two things need Ian.** Adding any release under 7 days old to a lockfile
   (the fixed package or anything it pulls in), and bumping across a major
   version. For `0.x` versions a minor bump counts as a major. Distro packages
-  in base images are exempt from the 7-day rule (`supply-chain.md`).
+  in base images are exempt from the 7-day rule; a newer base image isn't a
+  distro package, and needs Ian too for now (`supply-chain.md`).
 - **Jira only through the Atlassian MCP** (the server called "Atlassian MCP",
   not the deprecated v1 "Atlassian" one). Never a Jira token on disk. The tools:
   - `getAccessibleAtlassianResources`, once, for the cloudId (the ticket URL's
@@ -122,9 +123,15 @@ The first matching row wins:
 | Done or Wont Fix | Report and stop |
 | The PR from branch `vln-NNNNN` merged | Step 8 (outside a worktree, only its Jira half) |
 | Awaiting Deployment, no `vln-NNNNN` PR | Someone else fixed it: report and stop |
-| An open PR from branch `vln-NNNNN` | In the worktree: start `watch-pr` as step 6 does. With no worktree: step 4 recreates it from the pushed branch, and the new session starts `watch-pr` |
+| An open PR from branch `vln-NNNNN` | In the worktree: check `HEAD` against the PR's `headRefOid`, below, then start `watch-pr` as step 6 does. With no worktree: step 4 recreates it on the PR's head, and the new session does the same |
 | That PR closed unmerged | Ask Ian; his answer is a decision |
 | None of the above | Step 3 |
+
+Before watching an open PR from its worktree, `git fetch origin` and compare:
+`git merge-base --is-ancestor <headRefOid> HEAD` succeeding means `HEAD` is the
+PR's head or ahead of it (commits a dead session never pushed: step 6 resumes
+from them). If instead `HEAD` is behind, `git merge --ff-only origin/vln-NNNNN`.
+If they have diverged, tell Ian and push nothing.
 
 ## Step 3: Check there is anything to do
 
@@ -149,10 +156,11 @@ single repo). Work through these in order:
 5. **The 7-day rule.** Run `cooldown.sh` once per package and locked version the
    ticket names, the locked version read from the lockfile at `origin/<default>`,
    passing every range of every advisory on the ticket for that package. Go
-   tickets skip it and take the plan path. Just do it only if every run exits 0.
+   tickets skip it and take the plan path. A copy that prints `clean` is in
+   none of the ranges and needs no fix. Just do it only if every run exits 0.
    Otherwise the worst result wins, in this order:
-   - Exit 1 (a registry fetch failed): retry once. If it fails again, tell Ian
-     and stop, with no Jira change.
+   - Exit 1 (a registry fetch failed, or answered with no releases): retry
+     once. If it fails again, tell Ian and stop, with no Jira change.
    - Exit 5 (the current major never got a fix): the plan path.
    - Exit 3 or 4 (no patched release, or only ones under 7 days old; for base
      images, nothing fixed in the distro's tracker): Blocked, below, after the
@@ -209,6 +217,16 @@ BRANCH=vln-NNNNN LABEL=VLN-NNNNN BASE=origin/<default branch> PROMPT_FILE="$prom
   ~/.config/herdr/add-worktree.sh </dev/null
 ```
 
+**Recreating the worktree of an open PR** (step 2): build it on the PR's head,
+with `BASE=origin/vln-NNNNN` in that command. herdr cuts a missing branch from
+`BASE`, so `origin/<default>` would give a `vln-NNNNN` without the PR's
+commits. An existing local `vln-NNNNN` is checked out as it is, and `BASE` is
+ignored: if one exists and `git rev-parse vln-NNNNN` isn't the PR's
+`headRefOid` or an ancestor of it, ask Ian before creating anything, since it
+may hold work nobody pushed. Outside herdr, `git worktree add
+<repo>__worktrees/vln-NNNNN vln-NNNNN` for an existing branch, else
+`git worktree add <repo>__worktrees/vln-NNNNN -b vln-NNNNN origin/vln-NNNNN`.
+
 Focus moves to the new workspace (no `NO_FOCUS`), because Ian started this run
 and is watching; the dispatcher passes `NO_FOCUS=1`. Report the new workspace
 and stop. The new session repeats steps 1 to 3, which is cheap and catches
@@ -251,14 +269,19 @@ doesn't move the line; mention it in the PR body.
    which may be days old.
 2. **Check the lockfile's ages.** Every version the change adds to the lockfile
    must be at least 7 days old, not only the vulnerable package's.
-   `supply-chain.md`'s "Lockfile age check" lists each added or changed
-   `package@version` and runs `cooldown.sh --age` on it. Run this check before
-   every push to the `vln-NNNNN` branch, including fixes made while `watch-pr`
-   watches the PR, and again when a resumed session finds uncommitted changes.
+   `lockx.sh added` (`supply-chain.md`'s "Lockfile age check") lists each added
+   or changed `package@version` and runs `cooldown.sh --age` on it. Run this
+   check before every push to the `vln-NNNNN` branch, including fixes made
+   while `watch-pr` watches the PR, and again when a resumed session finds
+   uncommitted changes.
    If a young version can't be held back:
    - **Before the first push:** run step 3's due-date check on the date the
      youngest one turns 7 days old. Then move the ticket to Blocked with that
-     `Eligible:` date and discard the attempt: from the main checkout,
+     `Eligible:` date and discard the attempt, but only work this session
+     made. If step 4 found changes or commits already in the worktree (Ian's
+     hand edits, or an earlier session's), ask Ian before discarding anything.
+     Put STATUS.md's `Ian decided:` lines in your report to Ian, since they go
+     with the worktree. To discard, from the main checkout:
      `git -C <worktree> reset --hard origin/<default>`, `git -C <worktree> clean -fd`,
      `git worktree remove <worktree>` (never `--force`), and
      `git branch -D vln-NNNNN` once `git ls-remote --heads origin vln-NNNNN`
@@ -363,7 +386,7 @@ If the PR was closed without merging, ask Ian and change nothing in Jira.
 
 ## The scripts
 
-Both are in `~/.claude/skills/fix-vuln/`.
+All three are in `~/.claude/skills/fix-vuln/`.
 
 **`ticket.sh [VLN-NNNNN | Jira URL]`** prints `VLN-NNNNN`. It takes a key in
 any case or a Jira link holding one (`/browse/VLN-123`, or a board or list link
@@ -374,23 +397,34 @@ Anything else exits 2 with a usage line.
 **`cooldown.sh <ecosystem> <package> <current-version> <vulnerable-range>...`**
 applies the 7-day rule. The ecosystem is `npm`, `rubygems` or `pypi`. Each range
 is one advisory's `vulnerable_version_range` (`'>= 8.0.0, < 8.23.1'`); pass them
-all. It prints, with dates as `YYYY-MM-DD`:
+all. One argument may hold several ranges, one per line, but none may be empty.
+It prints, with dates as `YYYY-MM-DD`:
 
 | Exit | Output | Meaning |
 | --- | --- | --- |
+| 0 | `clean <version>` | The current version is in none of the ranges: this copy needs nothing |
 | 0 | `pick <version> <published>` | The lowest patched release in the current major that is at least 7 days old |
 | 4 | `young <version> <published> <eligible>`, maybe `other …` | The current major has patched releases, all too young; this one becomes eligible first |
 | 5 | maybe `other <version> <published>` | The current major never got a fix; `other` is the lowest eligible fix in a higher major |
 | 3 | `none` | No patched release anywhere |
-| 1 | (stderr) | A registry fetch failed |
+| 1 | (stderr) | A registry fetch failed, or answered with no releases |
 | 2 | (stderr) | Bad arguments |
 
 **`cooldown.sh --age <ecosystem> <package> <version>`** checks one exact
 release: exit 0 `ok <version> <published>`, exit 4
 `young <version> <published> <eligible>`, exit 3 `missing <version>` (the
-registry doesn't list it), 1 fetch failed, 2 bad arguments.
+registry doesn't list that version, or doesn't know the package at all, as with
+a private one), 1 fetch failed, 2 bad arguments.
 
 `COOLDOWN_DAYS` (default 7) changes the window; don't set it in normal use.
+
+**`lockx.sh locked <lockfile> <ref> <package>`**, run from the repo's root,
+prints every locked copy of a package as `name<TAB>version<TAB>source`, and
+exits 3 when there is none. **`lockx.sh added <lockfile> <base-ref>`** is the
+lockfile age check: each entry the working copy added or changed, dated with
+`cooldown.sh --age`. It reads `package-lock.json` (v2+), `yarn.lock` (Yarn 1
+and 2+), `pnpm-lock.yaml` (v6+), `Gemfile.lock`, `uv.lock` and `poetry.lock`.
+`supply-chain.md` sections 4 and 7 say how to read its output.
 
 ## Changing this skill
 
@@ -403,10 +437,12 @@ made here without a word. To change the skill or its scripts, edit the repo:
   file: `home/dot_claude/skills/fix-vuln/executable_cooldown.sh` (the
   `executable_` prefix is what makes the deployed script executable). The
   Markdown files sit beside it.
-- The tests are `script/tests/fix-vuln-ticket.test.sh` and
-  `script/tests/fix-vuln-cooldown.test.sh`; the second drives `cooldown.sh`
-  against a fake curl through `CURL_BIN`, with `NOW` pinned. Add a case for the
-  change, then run them and `just lint` in the repo.
+- The tests are `script/tests/fix-vuln-ticket.test.sh`,
+  `script/tests/fix-vuln-cooldown.test.sh`, which drives `cooldown.sh` against
+  a fake curl through `CURL_BIN` with `NOW` pinned, and
+  `script/tests/fix-vuln-lockx.test.sh`, which drives `lockx.sh` over one small
+  lockfile of each format with a fake `cooldown.sh` through `COOLDOWN_SH`. Add
+  a case for the change, then run them and `just lint` in the repo.
 - Commit as the repo's `AGENTS.md` says, then deploy just this skill with
   `chezmoi apply ~/.claude/skills/fix-vuln`.
 - If the deployed copy was already edited, `chezmoi re-add
