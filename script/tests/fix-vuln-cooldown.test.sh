@@ -134,6 +134,17 @@ expect 3 'none' PyPI demo-py 1.4.0 '< 1.4.2'
 expect 0 'pick 1.4.1 2026-11-30' pypi Foo_Bar.baz 1.4.0 '< 1.4.1'
 check "PyPI name normalized" 1 "$(grep -cx 'https://pypi.org/pypi/foo-bar-baz/json' "$fix/urls" || true)"
 
+# --- --age: one exact release, stable or not ---------------------------------------
+expect 0 'ok 7.5.10 2026-11-20' --age npm demo 7.5.10
+expect 4 'young 8.23.1 2026-12-05 2026-12-12' --age npm demo 8.23.1
+COOLDOWN_DAYS=3 expect 0 'ok 8.23.1 2026-12-05' --age npm demo 8.23.1
+expect 0 'ok 8.24.0-beta.1 2026-11-25' --age npm demo 8.24.0-beta.1
+expect 3 'missing 8.23.2' --age npm demo 8.23.2
+expect 3 'missing 1.0.0' --age npm demo 1.0.0
+expect 0 'ok 3.1.9 2026-11-24' --age rubygems demo-gem 3.1.9
+expect 3 'missing 1.4.2' --age pypi demo-py 1.4.2
+expect 1 '' --age npm missing-pkg 1.0.0
+
 # --- fetch failures ------------------------------------------------------------
 expect 1 '' npm missing-pkg 1.0.0 '< 2.0.0'
 check "fetch failure names the URL" 1 "$(grep -c 'https://registry.npmjs.org/missing-pkg' "$work/err" || true)"
@@ -148,6 +159,9 @@ expect 2 '' npm demo 7.5.9
 expect 2 '' npm demo 7.5.9 '~> 7.5'
 expect 2 '' npm demo 7.5.9 '>= 7.0.0,'
 expect 2 '' npm demo not-a-version '< 1'
+expect 2 '' --age npm demo
+expect 2 '' --age go x 1.0.0
+expect 2 '' --age npm demo 7.5.10 extra
 check "usage errors fetch nothing" 0 "$(wc -l <"$fix/urls" | tr -d ' ')"
 
 if [ "$failures" -gt 0 ]; then

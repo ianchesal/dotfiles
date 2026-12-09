@@ -27,8 +27,17 @@
 #
 # Exit 5 means the current major has no patched release at all (the plan
 # path). Dates are UTC YYYY-MM-DD. For 0.x versions the major is the 0.y pair.
-# Exits 1 when a registry fetch fails or answers with something unreadable,
-# 2 on bad arguments.
+#
+#        cooldown.sh --age <ecosystem> <package> <version>
+#
+# Checks one exact release, stable or not, for fix-vuln's lockfile check:
+#
+#   ok <version> <published>                   exit 0: at least COOLDOWN_DAYS old
+#   young <version> <published> <eligible>     exit 4: too young
+#   missing <version>                          exit 3: the registry doesn't list it
+#
+# Both modes exit 1 when a registry fetch fails or answers with something
+# unreadable, and 2 on bad arguments.
 #
 # Versions are ordered with sort -V, ranked once, so a package with thousands
 # of releases still answers in one jq pass.
@@ -45,6 +54,7 @@ now=${NOW:-$(date +%s)}
 usage() {
   [ -z "${1:-}" ] || echo "cooldown: $1" >&2
   echo 'usage: cooldown.sh <ecosystem> <package> <current-version> <vulnerable-range>...' >&2
+  echo '       cooldown.sh --age <ecosystem> <package> <version>' >&2
   exit 2
 }
 
@@ -76,7 +86,14 @@ version() {
 [[ $days =~ ^[0-9]+$ ]] || usage "COOLDOWN_DAYS must be a whole number of days"
 [[ $now =~ ^[0-9]+$ ]] || usage "NOW must be epoch seconds"
 
-[ "$#" -ge 4 ] || usage
+mode=pick
+if [ "${1:-}" = --age ]; then
+  mode=age
+  shift
+  [ "$#" -eq 3 ] || usage
+else
+  [ "$#" -ge 4 ] || usage
+fi
 ecosystem=$(trim "$1" | tr '[:upper:]' '[:lower:]')
 package=$(trim "$2")
 current=$(version "$3")
@@ -146,6 +163,26 @@ jq -r 'def epoch: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601; '"$adapter"' | @tsv
   "$work/body" >"$work/releases" 2>/dev/null ||
   fail "unreadable response from $url"
 
+# finish -- print $work/result's lines but the last, then exit with the last.
+finish() {
+  sed '$d' "$work/result"
+  exit "$(tail -n 1 "$work/result")"
+}
+
+if [ "$mode" = age ]; then
+  jq -n -r --rawfile releases "$work/releases" --arg v "$current" \
+    --argjson now "$now" --argjson days "$days" '
+    def day: strftime("%Y-%m-%d");
+    [$releases | split("\n")[] | select(length > 0) | split("\t") | select(.[0] == $v) | .[1] | tonumber] as $t
+    | if ($t | length) == 0 then ["missing \($v)", 3]
+      elif $now - $t[0] >= $days * 86400 then ["ok \($v) \($t[0] | day)", 0]
+      else ["young \($v) \($t[0] | day) \($t[0] + $days * 86400 | day)", 4]
+      end
+    | .[]' >"$work/result" 2>"$work/jq-err" ||
+    fail "could not read release dates: $(head -n 1 "$work/jq-err")"
+  finish
+fi
+
 # One sort -V over every version in play gives each a rank; jq then compares
 # ranks. uniq, not sort -u: two different strings that sort as equal must both
 # keep a rank.
@@ -188,6 +225,4 @@ jq -n -r --rawfile releases "$work/releases" --slurpfile ranks "$work/ranks" \
     end
   | .[]' >"$work/result" 2>"$work/jq-err" ||
   fail "could not compare versions: $(head -n 1 "$work/jq-err")"
-
-sed '$d' "$work/result"
-exit "$(tail -n 1 "$work/result")"
+finish
