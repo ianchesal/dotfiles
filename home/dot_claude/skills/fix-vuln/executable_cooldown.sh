@@ -5,14 +5,14 @@
 #
 # Usage: cooldown.sh <ecosystem> <package> <current-version> <vulnerable-range>...
 #
-#   ecosystem  npm (case-insensitive)
+#   ecosystem  npm, rubygems or pypi (case-insensitive)
 #   range      one advisory range in GitHub's vulnerable_version_range form:
 #              comma-separated <, <=, >, >= or = constraints that must all
 #              hold, e.g. '>= 8.0.0, < 8.23.1'. Pass every range of every
 #              advisory on the ticket for this package.
 #
-# A release is patched when it falls in none of the ranges. Prereleases,
-# deprecated and unpublished releases never count. Of the patched releases
+# A release is patched when it falls in none of the ranges. Prereleases, and
+# deprecated, yanked or unpublished releases, never count. Of the patched releases
 # above the current version, prints one result:
 #
 #   pick <version> <published>                 exit 0: the lowest one in the
@@ -82,7 +82,7 @@ package=$(trim "$2")
 current=$(version "$3")
 shift 3
 case $ecosystem in
-  npm) ;;
+  npm | rubygems | pypi) ;;
   *) usage "unsupported ecosystem: $ecosystem" ;;
 esac
 [[ $package =~ $package_re ]] || usage "not a package name: $package"
@@ -117,6 +117,24 @@ case $ecosystem in
     adapter='.time as $t | .versions | to_entries[] | select($t[.key] != null)
       | [.key, ($t[.key] | epoch),
          (if (.key | test("-")) or ((.value.deprecated // "") != "") then 0 else 1 end)]'
+    ;;
+  rubygems)
+    url="https://rubygems.org/api/v1/versions/${package}.json"
+    # One entry per platform: a release dates from its first build.
+    adapter='group_by(.number)[]
+      | [.[0].number, (map(.created_at | epoch) | min),
+         (if any(.[]; .prerelease == true or .yanked == true) then 0 else 1 end)]'
+    ;;
+  pypi)
+    # PEP 503: lowercase, and runs of -, _ and . become one -.
+    name=$(printf '%s' "$package" | tr '[:upper:]' '[:lower:]' | sed -E 's/[-_.]+/-/g')
+    url="https://pypi.org/pypi/${name}/json"
+    # A release with no files can't be installed. Stable means a final or
+    # post release with at least one file that isn't yanked.
+    adapter='.releases | to_entries[] | select(.value | length > 0)
+      | [.key, (.value | map(.upload_time_iso_8601 | epoch) | min),
+         (if (.key | test("^[0-9]+(\\.[0-9]+)*(\\.post[0-9]+)?$")) and any(.value[]; .yanked != true)
+          then 1 else 0 end)]'
     ;;
 esac
 

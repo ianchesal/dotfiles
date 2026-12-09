@@ -77,6 +77,27 @@ jq -n '[range(0;1500) | "1.\(.).0"] as $v
      versions:($v|map({key:.,value:{}})|from_entries)}' | serve https://registry.npmjs.org/big
 printf '<html>rate limited</html>' | serve https://registry.npmjs.org/garbage
 
+# --- RubyGems and PyPI fixtures ----------------------------------------------
+# RubyGems lists one entry per platform: 3.1.9's java build came out first.
+serve https://rubygems.org/api/v1/versions/demo-gem.json <<'JSON'
+[{"number":"3.1.8","platform":"ruby","prerelease":false,"created_at":"2026-10-01T00:00:00.000Z"},
+ {"number":"3.1.9","platform":"ruby","prerelease":false,"created_at":"2026-11-25T10:00:00.000Z"},
+ {"number":"3.1.9","platform":"java","prerelease":false,"created_at":"2026-11-24T09:30:00.123Z"},
+ {"number":"3.2.0.rc1","platform":"ruby","prerelease":true,"created_at":"2026-10-15T00:00:00.000Z"},
+ {"number":"4.0.0","platform":"ruby","prerelease":false,"created_at":"2026-09-01T00:00:00.000Z"}]
+JSON
+
+# 1.4.2 has no files, 1.4.3 is yanked and 1.5.0rc1 is a prerelease.
+demo_py='{"info":{"name":"demo-py"},"releases":{
+ "1.4.0":[{"upload_time_iso_8601":"2026-05-01T00:00:00.123456Z","yanked":false}],
+ "1.4.1":[{"upload_time_iso_8601":"2026-11-30T12:00:00.000000Z","yanked":false},
+          {"upload_time_iso_8601":"2026-11-30T11:00:00.000000Z","yanked":false}],
+ "1.4.2":[],
+ "1.4.3":[{"upload_time_iso_8601":"2026-11-01T00:00:00.000000Z","yanked":true}],
+ "1.5.0rc1":[{"upload_time_iso_8601":"2026-10-01T00:00:00.000000Z","yanked":false}]}}'
+printf '%s' "$demo_py" | serve https://pypi.org/pypi/demo-py/json
+printf '%s' "$demo_py" | serve https://pypi.org/pypi/foo-bar-baz/json
+
 echo "fix-vuln-cooldown"
 
 # --- pick mode, npm ------------------------------------------------------------
@@ -101,6 +122,17 @@ expect 0 'pick 0.3.2 2026-10-01' npm @acme/widget 0.3.1 '< 0.3.2'
 check "scoped name fetched with %2f" 1 "$(grep -cx 'https://registry.npmjs.org/@acme%2fwidget' "$fix/urls" || true)"
 # Thousands of releases still answer correctly (and quickly: no process per release).
 expect 0 'pick 1.1400.0 2026-01-01' npm big 1.0.0 '< 1.1400.0'
+
+# --- pick mode, RubyGems and PyPI ------------------------------------------------
+# The earliest platform's date counts.
+expect 0 'pick 3.1.9 2026-11-24' rubygems demo-gem 3.1.8 '< 3.1.9'
+expect 5 'other 4.0.0 2026-09-01' RubyGems demo-gem 3.1.8 '>= 3.0.0, < 3.2.0'
+# The earliest file's date counts.
+expect 0 'pick 1.4.1 2026-11-30' pypi demo-py 1.4.0 '< 1.4.1'
+expect 3 'none' PyPI demo-py 1.4.0 '< 1.4.2'
+# PyPI names are fetched under their PEP 503 normalized form.
+expect 0 'pick 1.4.1 2026-11-30' pypi Foo_Bar.baz 1.4.0 '< 1.4.1'
+check "PyPI name normalized" 1 "$(grep -cx 'https://pypi.org/pypi/foo-bar-baz/json' "$fix/urls" || true)"
 
 # --- fetch failures ------------------------------------------------------------
 expect 1 '' npm missing-pkg 1.0.0 '< 2.0.0'
