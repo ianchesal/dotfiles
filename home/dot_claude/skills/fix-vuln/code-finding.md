@@ -70,7 +70,8 @@ it isn't fixed: carry on.
 - Comment the PR URL on the ticket with the `fix-vuln: PR` marker (step 6),
   since nothing links it automatically.
 - You make both status moves yourself: In Progress in step 6, Awaiting
-  Deployment in step 8. That's why `watch-pr`'s **re-arm until merged or
-  closed** matters here. Without it, a PR that waits for review outlives the
-  watch, and the ticket never reaches Awaiting Deployment.
+  Deployment in step 8. That's why `watch-pr`'s
+  **re-arm until merged or closed** option matters here. Without it, a PR that
+  waits for review outlives the watch, and the ticket never reaches Awaiting
+  Deployment.
 - Never resolve the Claude Security finding. Ian does that at Done.
