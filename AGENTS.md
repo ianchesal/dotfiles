@@ -709,6 +709,18 @@ This file provides guidance to AI agents working on this repository.
   (Buildkite). Skill scripts are linted by `just lint` through the
   `home/dot_claude/skills/*/executable_*.sh` glob. Tests:
   `script/tests/watch-pr-wait.test.sh`
+- The global `fix-vuln` skill (`home/dot_claude/skills/fix-vuln/`) takes a VLN
+  Jira ticket to Awaiting Deployment: it fixes the straightforward ones, plans
+  the rest with Ian, and moves the ticket's status as it goes. All Jira work
+  goes through the Atlassian MCP, with no token on disk, so its two scripts do
+  only what must give the same answer every run: `ticket.sh` (argument, Jira
+  URL or `vln-NNNNN` worktree to a ticket key) and `cooldown.sh` (the 7-day
+  release rule, checked against the npm, RubyGems and PyPI registries). Each
+  ticket gets a herdr workspace labelled `VLN-NNNNN` through
+  `add-worktree.sh`'s `LABEL`, and its PR is watched by `watch-pr` with the
+  options for a calling skill. Design:
+  `docs/superpowers/specs/2026-12-09-fix-vuln-design.md`. Tests:
+  `script/tests/fix-vuln-ticket.test.sh`, `script/tests/fix-vuln-cooldown.test.sh`
 - There is no `claude/skills/` directory; `claude/` at the repo root holds only
   `apt-claude.sh` and `herdr-hooks.jq` (the filter behind `just
   claude::herdr-hooks`)
