@@ -28,8 +28,9 @@ Beside this file: `supply-chain.md` for `supply-chain` tickets,
 - **Two things need Ian.** Adding any release under 7 days old to a lockfile
   (the fixed package or anything it pulls in), and bumping across a major
   version. For `0.x` versions a minor bump counts as a major. Distro packages
-  in base images are exempt from the 7-day rule; a newer base image isn't a
-  distro package, and needs Ian too for now (`supply-chain.md`).
+  in base images, and newer plain Debian or Ubuntu base images, are exempt
+  from the 7-day rule; any other newer base image needs Ian
+  (`supply-chain.md`).
 - **Jira only through the Atlassian MCP** (the server called "Atlassian MCP",
   not the deprecated v1 "Atlassian" one). Never a Jira token on disk. The tools:
   - `getAccessibleAtlassianResources`, once, for the cloudId (the ticket URL's

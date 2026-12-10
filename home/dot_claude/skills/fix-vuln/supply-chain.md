@@ -353,12 +353,18 @@ example `infra-tools/debian-minimal.inventory.json`. Read that repo's
 `.buildkite/data.json` alongside any Dockerfile change, or CI fails.
 
 Distro packages are exempt from the 7-day rule: skip `cooldown.sh` and
-section 7 for them. A newer base image is not a distro package. It brings
-everything its publisher changed, a language runtime included. Until Ian rules
-on base-image updates, a PR that bumps a base-image digest, or rebuilds an
-image whose `FROM` isn't pinned by digest, needs his OK first: ask him, naming
-the image and, where the repo records them, the old and new digests. His
-answer is a decision. A package pin bump (step 3's first case) doesn't need it.
+section 7 for them. So is a newer plain Debian or Ubuntu base image: one whose
+name, after any registry path, is `debian` or `ubuntu` (any tag, `-slim`
+included), since what it adds is the distro's own packages. Judge by the
+`FROM` line; if it names an image built in `persona-docker-images`, follow
+that image's own `FROM`.
+
+Every other base image needs Ian's OK before the PR: a runtime image (`ruby`,
+`node`, `python` and the like) or anyone else's brings everything its
+publisher changed, a language runtime included. That covers a digest bump, and
+a rebuild whose `FROM` isn't pinned by digest. Ask him, naming the image and,
+where the repo records them, the old and new digests. His answer is a decision.
+A package pin bump (step 3's first case) never needs it.
 
 1. **Find the image.** In the inventory, `.config.dockerfile` is the
    Dockerfile, and `.platforms[].os` is the distro and version:
