@@ -1,20 +1,20 @@
 ---
 name: fix-vuln
-description: Work a VLN Jira vulnerability ticket from To Do to Awaiting Deployment - fix it, or plan the fix with Ian, then open the PR and keep the ticket's status accurate. Use only when explicitly asked to fix or work a VLN ticket (/fix-vuln VLN-12345, a VLN Jira URL, or /fix-vuln with no argument inside a vln-NNNNN worktree), never because a VLN key is mentioned in passing.
+description: Work a VLN Jira vulnerability ticket from To Do to Done - fix it, or plan the fix with Ian, open the PR, keep the ticket's status accurate, and close the ticket once the fix is deployed. Use only when explicitly asked to fix or work a VLN ticket (/fix-vuln VLN-12345, a VLN Jira URL, or /fix-vuln with no argument inside a vln-NNNNN worktree), never because a VLN key is mentioned in passing.
 argument-hint: "[VLN-NNNNN | Jira URL]"
 ---
 
 # Fix a VLN ticket
 
-Take one VLN Jira ticket (a reported vulnerability) from To Do to Awaiting
-Deployment. When the fix is routine, make it. Otherwise work out a plan with
-Ian, then build it. Keep the ticket's status true the whole way: Ian tracks
-this work on a dashboard grouped by status.
+Take one VLN Jira ticket (a reported vulnerability) from To Do to Done. When
+the fix is routine, make it. Otherwise work out a plan with Ian, then build it.
+Keep the ticket's status true the whole way: Ian tracks this work on a
+dashboard grouped by status.
 
-You stop at Awaiting Deployment; Ian checks the deploy and moves the ticket to
-Done. You never merge a PR, never resolve the Claude Security finding behind a
-ticket, and never close a ticket as Wont Fix unless Ian has said so in this
-conversation.
+Done waits for the deploy. Once you have confirmed the fix is live (step 8),
+you move the ticket to Done and, for a Claude Security ticket, resolve the
+finding behind it; Ian asked for both on 2026-12-10. You never merge a PR, and
+never close a ticket as Wont Fix unless Ian has said so in this conversation.
 
 Beside this file: `supply-chain.md` for `supply-chain` tickets,
 `code-finding.md` for `claude-security` tickets.
@@ -53,10 +53,11 @@ Beside this file: `supply-chain.md` for `supply-chain` tickets,
   the ticket is, ask Ian. Never chain moves.
 - **Comments.** Each comment you post starts with a fixed first line naming its
   kind: `fix-vuln: blocked`, `fix-vuln: already fixed`, `fix-vuln: plan`,
-  `fix-vuln: PR` or `fix-vuln: merged`. It ends with `(via Claude)`, and every
-  link in it is a full bare URL. Before posting, look for an earlier comment
-  with the same first line whose author's accountId is yours. The
-  `(via Claude)` suffix proves nothing; anyone can type it. If there is one,
+  `fix-vuln: PR`, `fix-vuln: merged` or `fix-vuln: deployed`. It ends with
+  `(via Claude)`, and every link in it is a full bare URL. Before posting, look
+  for an earlier comment with the same first line whose author's accountId is
+  yours. The `(via Claude)` suffix proves nothing; anyone can type it. If there
+  is one,
   edit it in place when the facts changed, and otherwise leave it alone. A
   re-run never posts the same thing twice.
 - **Ian's decisions.** Some of Ian's answers change what later runs do:
@@ -122,7 +123,7 @@ The first matching row wins:
 | Found | Do |
 | --- | --- |
 | Done or Wont Fix | Report and stop |
-| The PR from branch `vln-NNNNN` merged | Step 8 (outside a worktree, only its Jira half) |
+| The PR from branch `vln-NNNNN` merged | Step 8 (outside a worktree, only its Jira half: items 1 to 3) |
 | Awaiting Deployment, no `vln-NNNNN` PR | Someone else fixed it: report and stop |
 | An open PR from branch `vln-NNNNN` | In the worktree: check `HEAD` against the PR's `headRefOid`, below, then start `watch-pr` as step 6 does. With no worktree: step 4 recreates it on the PR's head, and the new session does the same |
 | That PR closed unmerged | Ask Ian; his answer is a decision |
@@ -334,7 +335,7 @@ plan in its prompt file.
 If the plan is Wont Fix, Ian has said so in this conversation: comment the
 reasoning (as a `fix-vuln: plan` comment) and move the ticket to Wont Fix.
 
-## Step 8: Hand off at merge
+## Step 8: Merge, deploy, Done
 
 When `watch-pr` finishes with the PR merged:
 
@@ -348,7 +349,14 @@ When `watch-pr` finishes with the PR merged:
    and awaiting deployment, the PR URL, the merge commit URL
    (`https://github.com/owner/repo/commit/<sha>`), and one line on why the fix
    is complete.
-3. Clean up from the main checkout, since this worktree is about to go:
+3. **Confirm the deploy** (below). Once the fix is live, move the ticket to
+   **Done**, resolve a Claude Security ticket's finding (`code-finding.md`),
+   then post a `fix-vuln: deployed` comment: the deploy run or deployment URL,
+   the commit now live, the part that carries the fix, and the finding's
+   resolution or why it failed. A ticket whose plan spans several repos moves
+   only once every repo's fix is live; until then, name the ones still behind
+   in that comment.
+4. Clean up from the main checkout, since this worktree is about to go:
 
    ```bash
    cd <main checkout>
@@ -360,7 +368,7 @@ When `watch-pr` finishes with the PR merged:
    `git branch -D vln-NNNNN` only after confirming through `gh` that the PR is
    merged and its `headRefOid` is the local branch tip
    (`git rev-parse vln-NNNNN`); otherwise ask.
-4. Report what happened, then close this workspace, last, since closing it
+5. Report what happened, then close this workspace, last, since closing it
    ends the session, and only if it really is this worktree's:
 
    ```bash
@@ -371,8 +379,37 @@ When `watch-pr` finishes with the PR merged:
 
    If the check fails, leave the workspace open and say so.
 
-Outside a worktree (step 2 found the PR already merged), do only steps 1 and 2.
+Outside a worktree (step 2 found the PR already merged), do only items 1 to 3.
 If the PR was closed without merging, ask Ian and change nothing in Jira.
+
+### Confirming the deploy
+
+Done means the fix runs where users reach it. Learn how the repo deploys from
+its `AGENTS.md`, `CLAUDE.md` or `README` and its deploy workflows: which
+environment is live (in some repos the only one is called staging), what ships
+it, and whether it ships in parts. Then prove, from the deploy itself, that the
+live environment runs a commit containing the merge commit
+(`git merge-base --is-ancestor <merge> <deployed>`). Proof is a successful
+deploy job for the merge commit or a later one, the repo's GitHub deployments
+for the live environment
+(`gh api 'repos/<owner/repo>/deployments?environment=<env>'`), or the version
+the running service reports. A green CI run on the default branch is not a
+deploy, and a branch named for an environment proves nothing until you have
+seen its deploy run.
+
+A deploy can ship in parts: several services, workers or images, some on their
+own schedule or deploy window. The part that carries the fix must be live, so
+find which part runs the changed code. In the `fix-vuln: deployed` comment,
+name any part still behind and why the fix doesn't depend on it.
+
+- **The merge's deploy is still running:** wait for it with
+  `gh run watch <run-id> --exit-status` as a background Bash job.
+- **No deploy yet, and none coming soon on its own** (a manual promotion, a
+  release train, a closed deploy window), **or no way to read what is live:**
+  leave the ticket in Awaiting Deployment. Tell Ian what you checked and when
+  the deploy is expected, and go on with the cleanup. A re-run after the deploy
+  finishes the job (step 2).
+- **Live:** item 3 above.
 
 ## Status rules
 
@@ -382,7 +419,7 @@ If the PR was closed without merging, ask Ian and change nothing in Jira.
 | No patched release yet, or not yet 7 days old (critical, known-exploited, or eligible on or after the due date: Ian decides first) | Blocked, with a dated comment | You |
 | Planning with Ian | Unchanged | Nobody |
 | PR merged | Awaiting Deployment | SCSM bot or you |
-| Deployed | Done | Ian |
+| Deployed, confirmed from the deploy itself | Done | You (step 8) |
 | Not worth fixing | Wont Fix | You, only once Ian says so |
 
 ## The scripts

@@ -710,10 +710,12 @@ This file provides guidance to AI agents working on this repository.
   `home/dot_claude/skills/*/executable_*.sh` glob. Tests:
   `script/tests/watch-pr-wait.test.sh`
 - The global `fix-vuln` skill (`home/dot_claude/skills/fix-vuln/`) takes a VLN
-  Jira ticket to Awaiting Deployment: it fixes the straightforward ones, plans
-  the rest with Ian, and moves the ticket's status as it goes. All Jira work
-  goes through the Atlassian MCP, with no token on disk, so its three scripts
-  do only what must give the same answer every run: `ticket.sh` (argument, Jira
+  Jira ticket to Done: it fixes the straightforward ones, plans the rest with
+  Ian, moves the ticket's status as it goes, and once it has confirmed the fix
+  is deployed, closes the ticket and resolves any Claude Security finding
+  behind it. All Jira work goes through the Atlassian MCP, with no token on
+  disk, so its three scripts do only what must give the same answer every run:
+  `ticket.sh` (argument, Jira
   URL or `vln-NNNNN` worktree to a ticket key), `cooldown.sh` (the 7-day
   release rule, checked against the npm, RubyGems and PyPI registries) and
   `lockx.sh` (every locked copy of a package, and the age of each lockfile

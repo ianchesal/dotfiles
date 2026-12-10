@@ -52,7 +52,7 @@ for into STATUS.md next to the PR, so a resumed session keeps them.
   push: do what the caller said for that case, or ask Ian.
 
 When a caller started the watch, step 7 goes on to the caller's next step (for
-`fix-vuln`, its hand-off at merge) instead of ending the work there.
+`fix-vuln`, its step 8: merge, deploy, Done) instead of ending the work there.
 
 ## 1. Set up
 

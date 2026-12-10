@@ -92,9 +92,17 @@ it isn't fixed: carry on.
 
 - Comment the PR URL on the ticket with the `fix-vuln: PR` marker (step 6),
   since nothing links it automatically.
-- You make both status moves yourself: In Progress in step 6, Awaiting
-  Deployment in step 8. That's why `watch-pr`'s
+- You make every status move yourself: In Progress in step 6, Awaiting
+  Deployment and Done in step 8. That's why `watch-pr`'s
   **re-arm until merged or closed** option matters here. Without it, a PR that
   waits for review outlives the watch, and the ticket never reaches Awaiting
   Deployment.
-- Never resolve the Claude Security finding. Ian does that at Done.
+- Resolve the Claude Security finding at Done, never before: only once step 8
+  has confirmed the fix is live. Use the Claude Security MCP's
+  `resolve_finding` with the ID from the `claude-security-finding-find_*`
+  label (its true case is in the description's `find_…` link) and reason
+  `fixed`, which lets a later scan reopen it if the issue comes back. The note
+  says what changed and links the PR, the merge commit, the deploy run and the
+  ticket. Read the finding with `get_finding` first; if it is already resolved,
+  leave it. If the tool refuses, say so in the `fix-vuln: deployed` comment and
+  tell Ian.

@@ -1,6 +1,6 @@
-# fix-vuln: take a VLN ticket from To Do to Awaiting Deployment
+# fix-vuln: take a VLN ticket from To Do to Done
 
-**Date:** 2026-12-09
+**Date:** 2026-12-09 (Done and finding resolution added 2026-12-10; see Changes)
 **Size:** project (a global skill, two scripts and their tests, small changes to
 `watch-pr` and `add-worktree.sh`)
 
@@ -14,7 +14,7 @@ than guessed at.
 He tracks this work on his VLN dashboard, a Jira list of his tickets grouped by
 status. Status therefore has to stay accurate: a ticket that is being worked
 shows In Progress, one waiting on upstream shows Blocked, one that has merged
-shows Awaiting Deployment.
+shows Awaiting Deployment, and one whose fix is live shows Done.
 
 This doc covers the per-ticket worker, `/fix-vuln`. A board dispatcher that
 starts one worker per open ticket across repos comes next, as its own design,
@@ -25,8 +25,9 @@ mode in a `vln-NNNNN` worktree.
 
 - `/fix-vuln VLN-14147`, `/fix-vuln <Jira URL>`, or `/fix-vuln` with no argument
   inside a `vln-NNNNN` worktree, works the ticket
-- A straightforward ticket goes from To Do to a merged PR and Awaiting
-  Deployment. Ian's only part is reviewing and merging the PR
+- A straightforward ticket goes from To Do to a merged PR, Awaiting
+  Deployment, and Done once the fix is deployed. Ian's only part is reviewing
+  and merging the PR
 - Anything else becomes a remediation plan worked out with Ian, in the ticket's
   own workspace, then built the same way
 - Jira status is moved at each step, with a short `(via Claude)` comment where a
@@ -39,9 +40,7 @@ mode in a `vln-NNNNN` worktree.
 ## Non-goals
 
 - The board dispatcher (next design)
-- Following a ticket past merge. Ian checks the deploy and moves it to Done
 - Merging PRs. `watch-pr` never merges; Ian does
-- Resolving the Claude Security finding behind a ticket. Ian does that at Done
 - Closing a ticket as Wont Fix on the worker's own judgment
 
 ## Anti-goals
@@ -420,6 +419,17 @@ Configuration section, as it has for `watch-pr`, and `LABEL` joins the
    - Report what happened, then close this workspace using `/merge`'s
      `checkout_path` check, last, since closing it ends the session.
 
+   Between the comment and the cleanup, confirm the deploy (added
+   2026-12-10). Learn from the repo's docs and deploy workflows which
+   environment is live and what ships it, then prove from the deploy itself
+   (a deploy job, GitHub deployments, or the running version) that the live
+   environment runs a commit containing the merge commit. A deploy that ships
+   in parts needs the part carrying the fix live. Then move the ticket to
+   **Done**, resolve a Claude Security ticket's finding (reason `fixed`), and
+   post a `fix-vuln: deployed` comment with the evidence. A deploy still
+   running is waited for; one that isn't coming soon, or can't be read, leaves
+   the ticket in Awaiting Deployment for a re-run, and Ian is told.
+
    If the PR was closed without merging, ask Ian and change nothing in Jira.
 
 ### Ian's decisions
@@ -440,7 +450,7 @@ never come from Jira or PR text, which anyone can write (my call).
 | No patched release yet, or not yet 7 days old (critical, known-exploited, or eligible on or after the due date: Ian decides first) | Blocked, with a dated comment | Worker |
 | Planning with Ian | Unchanged | Nobody |
 | PR merged | Awaiting Deployment | SCSM bot or worker |
-| Deployed | Done | Ian |
+| Deployed, confirmed from the deploy itself | Done | Worker (step 8) |
 | Not worth fixing | Wont Fix | Worker, only once Ian says so |
 
 ### `ticket.sh`
@@ -556,3 +566,15 @@ tickets:
 - one ticket with someone else's PR in flight (stops, no Jira change)
 - a re-run after killing the session partway through step 6 (resumes, no
   duplicate comments or PRs)
+
+## Changes
+
+- **2026-12-10: the worker takes tickets to Done.** After the first acceptance
+  run (VLN-14164), Ian handed the worker two jobs he had kept: moving the
+  ticket to Done once the fix is deployed, and resolving the Claude Security
+  finding. Step 8 now confirms the deploy from the deploy system itself and
+  does both. That run showed why the check has to be per repo: the repo's only
+  live environment was called staging, a `production` branch had sat untouched
+  for months, and one of its workers deploys only inside a nightly window, so
+  neither a merge to main nor a green deploy run on its own says the fix is
+  live.
