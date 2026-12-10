@@ -38,6 +38,29 @@ Plan instead (step 7) when the fix would:
 - change what a legitimate caller gets: a response shape, an error, a default;
 - be impossible to prove with a test.
 
+## Someone else's PR
+
+Step 3's second check. Search the open PRs once per term: the ticket key, the
+finding ID from the `claude-security-finding-find_*` label, and the main name
+the finding cites (a tool, function or module, such as `graupel`). GitHub
+searches titles and bodies, not file paths.
+
+```bash
+gh pr list --repo <owner/repo> --state open --search "<term>" --json number,title,url,author,headRefName
+```
+
+A hit counts when the PR changes the cited code:
+
+```bash
+gh pr diff <number> --repo <owner/repo> --name-only
+```
+
+Oracle's factory builds fixes for these tickets too, even ones assigned to
+Ian, from branches such as `oracle+editor/VLN-14164/vulnerability-triage-…`.
+Its PR counts as someone else's, as does any bot's. The ticket's
+`Development` field counts the PRs GitHub has linked to it: if it shows an
+open one and no search finds it, tell Ian rather than carry on.
+
 ## Already fixed
 
 The cited code has already changed on `origin/<default>`, and every fix
