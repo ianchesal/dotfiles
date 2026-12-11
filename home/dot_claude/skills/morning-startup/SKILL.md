@@ -1,6 +1,6 @@
 ---
 name: morning-startup
-description: Use when the user wants to start their workday, get a morning briefing, or says things like "start my day", "morning startup", "good morning", "what's on my plate today", "morning briefing", or "let's get the day started". This skill reads context from yesterday's personal journal and the previous Daily Startup entry, gathers context from Calendar, Slack, Jira, and Gmail in parallel, writes a full briefing page to the Daily Startup database in Notion, and places a slim briefing stub with executive coaching highlights into today's personal journal. Invoke whenever the user signals they are beginning their workday.
+description: Use when the user wants to start their workday, get a morning briefing, or says things like "start my day", "morning startup", "good morning", "what's on my plate today", "morning briefing", or "let's get the day started". This skill reads context from yesterday's personal journal and the previous Daily Startup entry, gathers context from Calendar, Slack, Jira, and Gmail in parallel, and writes a full briefing page to the Daily Startup database in Notion. It never writes to the Obsidian vault. Invoke whenever the user signals they are beginning their workday.
 ---
 
 # Morning Startup
@@ -10,11 +10,11 @@ This skill helps you start your workday by:
 2. Reading context from your Obsidian daily journal and the previous Daily Startup entry
 3. Gathering today's context from Calendar, Slack, Jira, and Gmail in parallel
 4. Writing a full briefing page to the Daily Startup database in Notion
-5. Writing a slim `## Work Day` stub (Notion link + coaching highlights) into today's personal journal
+5. Reporting the Notion link and coaching highlights in chat
 
-Obsidian is **read-only** for this skill, with exactly one exception: the `## Work Day`
-stub written in Step 5. Every other output goes to Notion. This skill no longer writes
-a work daily note to disk.
+Obsidian is **strictly read-only** for this skill. Every output goes to Notion. Never
+create, edit or append to any file in the vault, including today's personal note, for
+any reason, and never fall back to the vault when a Notion write fails.
 
 ---
 
@@ -645,8 +645,8 @@ a load-bearing fact collapses, pick a different One Thing rather than propping u
 original. Observed failure (2026-09-02): The One Thing rested on a colleague being
 blocked, who had in fact been unblocked two days earlier.
 
-If the briefing has already been delivered when a correction surfaces, patch both the
-Notion page and the journal stub in place and mark the change with a dated revision line
+If the briefing has already been delivered when a correction surfaces, patch the
+Notion page in place and mark the change with a dated revision line
 (e.g. *"Revised at 12:10 PM"*) naming what changed and why — the user re-reads these
 later and needs the trail.
 
@@ -800,7 +800,7 @@ the page anyway — the body still names them, and a missing tag beats a lost br
 *If no entry exists for today*, call `mcp__claude_ai_Notion__notion-create-pages` with:
 - `parent`: `{"type": "data_source_id", "data_source_id": "<uuid from {{NOTION_STARTUP_DATA_SOURCE}}>"}`
 - `pages`: a single entry with `properties` (4c), `content` (4b), and `icon` `"☀️"`
-- `allow_async`: `false` — you need the page URL back immediately for Step 5
+- `allow_async`: `false` — you need the page URL back immediately for Step 5 and Phase 2
 
 *If an entry already exists*, make two calls against that page ID:
 1. `notion-update-page` with `command: "replace_content"` and `new_str` set to the 4b body
@@ -813,52 +813,26 @@ to `"__NO__"` on a re-run so the checkbox never claims prep that is no longer on
 Keep the returned **page URL** and **page ID**. Step 5 needs the URL; Phase 2 needs both.
 
 Also hold the **Today needs from you (as Head of Infrastructure)**, **The One Thing**,
-and **One Question** values verbatim — you will copy them into Step 5.
+and **One Question** values verbatim — you will repeat them in Step 5.
 
 ---
 
-## Step 5: Write Personal Journal Stub
+## Step 5: Report the Briefing
 
-This is the one write this skill makes to Obsidian.
-
-Determine today's personal note path from your config:
-- Base path: `{{DAILY_NOTES_PATH}}`
-- Structure: `{{DAILY_NOTES_STRUCTURE}}`
-
-Read the current personal daily note. Find `{{ANCHOR_SECTION}}`. Insert the
-`## Work Day` section **above** that line.
-
-If `## Work Day` already exists in the file, **replace** it rather than
-inserting a duplicate. An old stub may contain a wikilink to a retired work note
-from before this skill moved to Notion — replacing the section clears it, and you
-should leave any such note on disk alone.
-
-Use the Notion page URL returned in Step 4 as a plain Markdown link — not a wikilink.
-Nothing in the vault backs it any more.
-
-**Content to insert:**
-
-```markdown
-## Work Day
-
-[Daily Startup — YYYY-MM-DD →](https://www.notion.so/...)
-
-**Today needs from you (as Head of Infrastructure):** [verbatim from Step 4 coaching]
-
-**The One Thing:** [verbatim from Step 4 coaching]
-
-**One Question:** [verbatim from Step 4 coaching]
-
----
+Nothing is written to Obsidian here or anywhere else in this skill. Print the Notion page
+URL from Step 4 as a full bare URL, followed by the **Today needs from you (as Head of
+Infrastructure)**, **The One Thing** and **One Question** values verbatim:
 
 ```
+Daily Startup — YYYY-MM-DD: https://www.notion.so/...
 
-If the personal daily note doesn't exist, tell the user — they may need to
-create it from their note template first. The Notion page is already written at this
-point, so say that too: the briefing is safe, only the journal pointer is missing.
+Today needs from you (as Head of Infrastructure): [verbatim from Step 4 coaching]
+The One Thing: [verbatim from Step 4 coaching]
+One Question: [verbatim from Step 4 coaching]
+```
 
-After writing the stub, confirm:
-> "Phase 1 complete — Notion briefing written and journal updated. Starting deep prep…"
+Then confirm:
+> "Phase 1 complete — Notion briefing written. Starting deep prep…"
 
 ---
 
@@ -1125,7 +1099,7 @@ user most needs to click through and see how far it got.
   what prevents duplicates; run it even when you are sure this is the first run.
 - **Notion returns an `async_task` instead of a page**: pass `allow_async: false` on
   the create call. If you still get one, poll `notion-get-async-task` until it reports
-  `succeeded` before Step 5 — you need the real page URL for the journal stub.
+  `succeeded` before Step 5 — you need the real page URL to report it.
 - **The Notion write fails after everything is gathered**: do not silently drop the
   briefing. Print the full composed body in chat so the user has it, say plainly that
   the Notion write failed and why, then retry once. Do not fall back to writing a

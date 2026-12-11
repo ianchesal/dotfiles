@@ -22,9 +22,6 @@ Copy this file to `config.md` in this same directory and fill in your values.
   - Example: `~/Documents/Personal/Daily/`
 - **Structure**: `YYYY/MM-MonthName/YYYY-MM-DD.md`
   - Example: `2026/03-March/2026-03-04.md`
-- **Anchor section**: The skill inserts `## Daily Plan` above this section heading in your note:
-  `## {{SECTION_HEADING_TO_INSERT_ABOVE}}`
-  - Example: `## One thing I'm excited about right now`
 - **Obsidian vault name**: `{{OBSIDIAN_VAULT}}`
   - The vault name as Obsidian knows it — used to build the `obsidian://` link stored
     on each Notion entry so you can jump from the briefing back to that day's journal.
@@ -35,8 +32,7 @@ Copy this file to `config.md` in this same directory and fill in your values.
     daily notes path, so both values are needed to build one.
   - Example: `~/Documents/Personal/`
 
-These notes are **read-only** to this skill, with one exception: it writes a slim
-`## Work Day` stub into today's note pointing at the Notion briefing.
+These notes are **strictly read-only** to this skill. It never writes to the vault.
 
 ## Auth
 
