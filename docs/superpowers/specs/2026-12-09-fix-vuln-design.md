@@ -423,12 +423,18 @@ Configuration section, as it has for `watch-pr`, and `LABEL` joins the
    2026-12-10). Learn from the repo's docs and deploy workflows which
    environment is live and what ships it, then prove from the deploy itself
    (a deploy job, GitHub deployments, or the running version) that the live
-   environment runs a commit containing the merge commit. A deploy that ships
+   environment runs a commit containing the merge commit. Docs go stale, so
+   the live environment's recent deploys decide whether deploys are
+   automatic: bots made and merged them, with no person involved. A GitOps
+   deploy (a bot's merged PR in a manifests repo) is proof too, by the commit
+   its body names. A deploy that ships
    in parts needs the part carrying the fix live. Then move the ticket to
    **Done**, resolve a Claude Security ticket's finding (reason `fixed`), and
    post a `fix-vuln: deployed` comment with the evidence. A deploy still
-   running is waited for; one that isn't coming soon, or can't be read, leaves
-   the ticket in Awaiting Deployment for a re-run, and Ian is told.
+   running is waited for, and so is the next automatic one (for twice the
+   longest recent gap between deploys, one hour to one day); one that isn't
+   coming soon, or can't be read, leaves the ticket in Awaiting Deployment for
+   a re-run, and Ian is told.
 
    If the PR was closed without merging, ask Ian and change nothing in Jira.
 
@@ -582,3 +588,11 @@ tickets:
   instead of leaving them for Ian. Empty means no uncommitted changes, no
   commits past the default branch, no pushed branch and no `Ian decided:` line
   in STATUS.md.
+- **2026-12-11: automatic deploys are waited for.** The first pool run's
+  VLN-14024 worker checked a minute after its merge, found no production
+  deploy yet, read persona-infra-dashboard's README ("Production (manual)") and
+  left the ticket for a manual promotion that was never needed. Production
+  there deploys on its own: a bot opens and merges each GitOps deploy PR, a
+  few times a day. The deploy check now trusts the deploy history over the
+  docs, reads the shipped commit from a GitOps deploy PR's body, and waits for
+  the next automatic deploy instead of stopping.

@@ -420,15 +420,28 @@ If the PR was closed without merging, ask Ian and change nothing in Jira.
 Done means the fix runs where users reach it. Learn how the repo deploys from
 its `AGENTS.md`, `CLAUDE.md` or `README` and its deploy workflows: which
 environment is live (in some repos the only one is called staging), what ships
-it, and whether it ships in parts. Then prove, from the deploy itself, that the
+it, and whether it ships in parts. Docs go stale, so check what they say about
+the live environment against its last ten or so deploys: if bots made and
+merged them, with no person involved, deploys there are automatic whatever the
+docs say. Then prove, from the deploy itself, that the
 live environment runs a commit containing the merge commit
 (`git merge-base --is-ancestor <merge> <deployed>`). Proof is a successful
 deploy job for the merge commit or a later one, the repo's GitHub deployments
 for the live environment
-(`gh api 'repos/<owner/repo>/deployments?environment=<env>'`), or the version
+(`gh api 'repos/<owner/repo>/deployments?environment=<env>'`), a merged deploy
+PR in a GitOps repo naming the commit it ships, or the version
 the running service reports. A green CI run on the default branch is not a
 deploy, and a branch named for an environment proves nothing until you have
 seen its deploy run.
+
+A GitOps deploy is a PR a deploy bot opens and merges in a separate manifests
+repo (titled like `Deploy: <app> to <digest> (production)`). The manifest pins
+the image by digest, so it shows no commit, but the PR body names one (a
+`Commit SHA` section). Find the live environment's manifest with
+`gh search code --repo <org>/<gitops repo> <repo name>`, list its deploys with
+`gh api 'repos/<org>/<gitops repo>/commits?path=<manifest>&per_page=10'`, and
+take the commit from the newest deploy PR's body, counting it only if that PR
+is merged.
 
 A deploy can ship in parts: several services, workers or images, some on their
 own schedule or deploy window. The part that carries the fix must be live, so
@@ -437,8 +450,24 @@ name any part still behind and why the fix doesn't depend on it.
 
 - **The merge's deploy is still running:** wait for it with
   `gh run watch <run-id> --exit-status` as a background Bash job.
+- **No deploy yet, but deploys are automatic** (the recent deploys above): wait
+  for one in a background Bash job that checks every 10 minutes. Allow twice
+  the longest gap between those recent deploys, at least an hour and at most a
+  day. Fetch before each check, since the live commit can be newer than your
+  `origin`:
+
+  ```bash
+  until git fetch -q origin && git merge-base --is-ancestor <merge> "$(<prints the live commit>)"; do
+    [ "$(date +%s)" -lt <deadline, epoch seconds> ] || exit 1
+    sleep 600
+  done
+  ```
+
+  Exit 0 is the **Live** case. Exit 1 means the deploy never came: take the
+  next case, and tell Ian how long you waited and what the last deploy was.
 - **No deploy yet, and none coming soon on its own** (a manual promotion, a
-  release train, a closed deploy window), **or no way to read what is live:**
+  release train, a closed deploy window, a deploy lock), **or no way to read
+  what is live:**
   leave the ticket in Awaiting Deployment. Tell Ian what you checked and when
   the deploy is expected, and go on with the cleanup. A re-run after the deploy
   finishes the job (step 2).
