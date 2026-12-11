@@ -214,8 +214,10 @@ when it holds nothing: `git status --porcelain` prints nothing,
 `git rev-list origin/<default>..HEAD` prints nothing,
 `git ls-remote --heads origin vln-NNNNN` prints nothing, and STATUS.md has no
 `Ian decided:` lines. Then, in this order: report to Ian, record the outcome
-(pool workers), and from the main checkout run `git worktree remove <worktree>`
-(never `--force`; if it refuses, stop and ask) and `git branch -D vln-NNNNN`.
+(pool workers), `cd <main checkout>` (not `git -C`: the shell's own directory
+goes away with the worktree, and the next command then fails), and run
+`git worktree remove <worktree>` (never `--force`; if it refuses, stop and
+ask) and `git branch -D vln-NNNNN`.
 Close the workspace last, guarded as step 8 does, since closing it ends the
 session. If any of the four checks fails, leave the worktree alone, since it
 may hold work, and tell Ian.
