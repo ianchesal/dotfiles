@@ -387,9 +387,10 @@ This file provides guidance to AI agents working on this repository.
   Tests: `script/tests/herdr-claude-hooks.test.sh`
 - The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr,
   not workmux (November 2026: herdr replaced tmux+workmux as the daily driver). Both
-  dispatchers, and the `fix-vuln` skill, go through `add-worktree.sh`'s
-  non-interactive inputs (`BRANCH`, `BASE`, `PROMPT_FILE`, `NO_FOCUS=1`, and
-  `LABEL`, which names the new workspace: `fix-vuln` passes `VLN-NNNNN`), which also records
+  dispatchers, the `fix-vuln` skill and `vln-dispatch`'s worker pool go through
+  `add-worktree.sh`'s non-interactive inputs (`BRANCH`, `BASE`, `PROMPT_FILE`,
+  `NO_FOCUS=1`, and `LABEL`, which names the new workspace: `fix-vuln` and the
+  pool pass `VLN-NNNNN`), which also records
   `branch.<b>.herdr-base`, the branch `/merge` fast-forwards and `/rebase`
   targets (they fall back to `workmux-base`, then `main`). `/merge` ends by
   closing its own workspace, so a coordinator sees the agent go away and
@@ -726,6 +727,23 @@ This file provides guidance to AI agents working on this repository.
   `docs/superpowers/specs/2026-12-09-fix-vuln-design.md`. Tests:
   `script/tests/fix-vuln-ticket.test.sh`, `script/tests/fix-vuln-cooldown.test.sh`,
   `script/tests/fix-vuln-lockx.test.sh`
+- The global `vln-dispatch` skill (`home/dot_claude/skills/vln-dispatch/`) is
+  `fix-vuln`'s board dispatcher, run by hand (`/vln-dispatch`; model
+  invocation is off). Claude reads Ian's open VLN tickets through the Atlassian
+  MCP, sorts each into queue, adopt (a `vln-NNNNN` worktree or PR already
+  exists), manual or skip, asks how many workers to run at once, and hands the
+  board to `pool.sh`. That bash script runs in a side pane named `vln-pool` and
+  never touches Jira: every 60s it starts a `fix-vuln` worker per free slot
+  (one per repo at a time, through `add-worktree.sh` with `NO_FOCUS=1`), reads
+  herdr and `gh` to see where each one is, and redraws an at-a-glance view. A
+  slot frees when the worker's PR merges or the worker records how it stopped
+  (`pool.sh outcome`, the "Pool workers" rule in `fix-vuln`). Workers' questions
+  stay in their own `VLN-NNNNN` workspaces and are never relayed. State lives in
+  `${XDG_STATE_HOME:-~/.local/state}/vln-dispatch` (`VLN_DISPATCH_STATE`
+  overrides it); `pool.sh status` says whether a pool is running. Design:
+  `docs/superpowers/specs/2026-12-11-vln-dispatch-design.md`. Tests:
+  `script/tests/vln-dispatch-pool.test.sh` (fakes for herdr, `gh` and
+  `add-worktree.sh`)
 - There is no `claude/skills/` directory; `claude/` at the repo root holds only
   `apt-claude.sh` and `herdr-hooks.jq` (the filter behind `just
   claude::herdr-hooks`)
