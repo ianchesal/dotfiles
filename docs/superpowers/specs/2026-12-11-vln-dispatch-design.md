@@ -153,8 +153,9 @@ the pool can start it again. Nothing else ever clears an outcome.
 
 1. Refuse outside herdr. Get the cloudId, then search
    `project = VLN AND assignee = currentUser() AND statusCategory != Done
-   ORDER BY duedate ASC` with `view: "evidence"` and `comment` in the fields,
-   paging to the end. Get Ian's accountId (`atlassianUserInfo`) for comment
+   ORDER BY duedate ASC` with `view: "evidence"` and
+   `fields: ["*all", "comment"]` (the dry run showed `*all` alone drops the
+   comments and named fields drop `Repository`), paging to the end. Get Ian's accountId (`atlassianUserInfo`) for comment
    authorship, as `fix-vuln` does.
 2. Sort each ticket; the first matching row wins:
 
@@ -162,7 +163,7 @@ the pool can start it again. Nothing else ever clears an outcome.
    | --- | --- |
    | Carries `oracle-dep-bump` | `skip` (Oracle owns it) |
    | Has a `vln-NNNNN` worktree in its repo's checkout, or a PR from branch `vln-NNNNN` | `adopt` |
-   | In Progress or Awaiting Deployment | `skip` (worked by hand) |
+   | In Progress or Awaiting Deployment | `skip` (the status, worked outside the pool) |
    | Blocked with a `fix-vuln: blocked` comment from Ian's account whose `Eligible:` date is after today | `skip` (blocked until that date) |
    | Blocked with no `fix-vuln: blocked` comment from Ian's account | `skip` (blocked by hand) |
    | To Do with a `fix-vuln: already fixed` comment from Ian's account | `skip` (already fixed: Ian closes it) |

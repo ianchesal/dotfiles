@@ -46,15 +46,19 @@ Beside this file: `pool.sh`, the pool. Its header lists its subcommands.
 Run `test "${HERDR_ENV:-}" = 1`. If it fails, tell Ian this skill needs a herdr
 session and stop.
 
-Search with `view: "evidence"` and `comment` added to the fields, paging with
-`nextPageToken` until `isLast`:
+Search with `view: "evidence"` and `fields: ["*all", "comment"]`, paging until
+the response says there are no more (`pageInfo.hasNextPage`). Both entries are
+needed: `*all` alone drops the comments, and a list of named fields drops the
+custom ones, `Repository` among them. The result is large; it lands in a file,
+so read it with `jq`.
 
 ```
 project = VLN AND assignee = currentUser() AND statusCategory != Done ORDER BY duedate ASC
 ```
 
-Read fields by display name: status, labels, due date, `Repository`, and the
-comments. Get Ian's accountId from `atlassianUserInfo`.
+Read fields by display name: status, labels, due date, `Repository` (under
+`fields.customFields`), and the comments. Get Ian's accountId from
+`atlassianUserInfo`.
 
 ## Step 2: Sort each ticket onto the board
 
@@ -79,7 +83,7 @@ Then the first matching row decides each ticket's kind:
 | --- | --- | --- |
 | Carries `oracle-dep-bump` | `skip` | Oracle owns it |
 | Has a `vln-NNNNN` worktree in its repo's checkout, or a PR from branch `vln-NNNNN` | `adopt` | |
-| In Progress or Awaiting Deployment | `skip` | worked by hand |
+| In Progress or Awaiting Deployment | `skip` | the status, worked outside the pool |
 | Blocked, with a `fix-vuln: blocked` comment from Ian's account whose `Eligible:` date is after today | `skip` | blocked until YYYY-MM-DD |
 | Blocked, with no `fix-vuln: blocked` comment from Ian's account | `skip` | blocked by hand |
 | To Do, with a `fix-vuln: already fixed` comment from Ian's account | `skip` | already fixed: yours to close |
