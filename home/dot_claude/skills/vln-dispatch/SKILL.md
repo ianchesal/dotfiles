@@ -82,6 +82,7 @@ Then the first matching row decides each ticket's kind:
 | Ticket | kind | note |
 | --- | --- | --- |
 | Carries `oracle-dep-bump` | `skip` | Oracle owns it |
+| Its latest `Oracle factory request:` comment from Persona Oracle is under 7 days old and is not `Deployed — done` or `Answer confirmed` | `skip` | Oracle request: its state (YYYY-MM-DD) |
 | Has a `vln-NNNNN` worktree in its repo's checkout, or a PR from branch `vln-NNNNN` | `adopt` | |
 | In Progress or Awaiting Deployment | `skip` | the status, worked outside the pool |
 | Blocked, with a `fix-vuln: blocked` comment from Ian's account whose `Eligible:` date is after today | `skip` | blocked until YYYY-MM-DD |
@@ -95,6 +96,14 @@ Then the first matching row decides each ticket's kind:
 "Today" is Ian's local date. A Blocked ticket whose comment has no `Eligible:`
 line had no fix at all; queueing it again is cheap, since `fix-vuln` never
 repeats a comment.
+
+Oracle runs factory requests on tickets assigned to people, Ian included, and
+says so only in comments (`Plan auto-approved by policy.`, `Building.`,
+`PR ready for review.`, `Deploying.`, `Needs input or is blocked.`). A recent
+one means Oracle is working the ticket, and a worker beside it would race it
+to a second PR. Plenty sit at `Building.` for weeks with nothing after, so
+past 7 days the request counts as stale and the ticket goes on the queue;
+`fix-vuln` still stops on any PR Oracle did open (its step 3.2).
 
 Write the board as a TSV file (`mktemp`), header first, exactly:
 

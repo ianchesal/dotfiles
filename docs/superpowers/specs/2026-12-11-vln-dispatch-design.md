@@ -162,6 +162,7 @@ the pool can start it again. Nothing else ever clears an outcome.
    | Ticket | kind |
    | --- | --- |
    | Carries `oracle-dep-bump` | `skip` (Oracle owns it) |
+   | Its latest `Oracle factory request:` comment from Persona Oracle is under 7 days old and is not `Deployed — done` or `Answer confirmed` | `skip` (Oracle request: its state and date) |
    | Has a `vln-NNNNN` worktree in its repo's checkout, or a PR from branch `vln-NNNNN` | `adopt` |
    | In Progress or Awaiting Deployment | `skip` (the status, worked outside the pool) |
    | Blocked with a `fix-vuln: blocked` comment from Ian's account whose `Eligible:` date is after today | `skip` (blocked until that date) |
@@ -365,6 +366,17 @@ argument checks; the pid lock; the view's sections and `+N more`.
   worker does stop at the trust prompt, herdr reports it `blocked` and the
   view shows "waiting on you", so the design doesn't depend on it. Verified
   during the build
+- A ticket with a recent unfinished Oracle factory request is skipped
+  (added in the final review). The build's dry run found Oracle working
+  tickets assigned to Ian, saying so only in comments: VLN-14071 got Oracle's
+  PR two days after its `Building.` comment, while VLN-14110 and VLN-14187 sat
+  at `Building.` with no PR yet, so a worker would have raced Oracle to a
+  second PR. Many requests sit at `Building.` for weeks with nothing after,
+  so the window is 7 days, after which the ticket is queued and `fix-vuln`'s
+  step 3.2 still stops on any PR Oracle opened
+- A `stopped` worker whose PR is still open holds its slot and keeps its repo
+  busy (so the repo's next ticket can't open a conflicting PR), and the view
+  lists it under in flight as waiting on Ian, not under finished
 
 ## Left to the builder
 
