@@ -486,7 +486,7 @@ render() {
       "${used:-0}" "${slots:-?}" "${queued:-0}" \
       "$(awk -F'\t' '$2 == "done" || $2 == "awaiting-deployment"' "$state/tick.tsv" 2>/dev/null | wc -l | tr -d ' ')" \
       "$(awk -F'\t' '$2 == "blocked"' "$state/tick.tsv" 2>/dev/null | wc -l | tr -d ' ')" \
-      "$(awk -F'\t' '$2 ~ /^(already-fixed|someone-else|oracle|wont-fix|stopped|start-failed|vanished)$/' "$state/tick.tsv" 2>/dev/null |
+      "$(awk -F'\t' '$3 == 0 && $2 ~ /^(already-fixed|someone-else|oracle|wont-fix|stopped|start-failed|vanished)$/' "$state/tick.tsv" 2>/dev/null |
         wc -l | tr -d ' ')" \
       "$(date +%H:%M:%S)"
     [ "$stale" = 1 ] && printf '  STALE'
@@ -503,6 +503,12 @@ render() {
         pr-open) text="PR open $detail" ;;
         pr-open-waiting) text="waiting on you, PR open $detail" ;;
         merged) text='merged, deploying' ;;
+        # Stopped with its PR still open: handed back to Ian, and holding a
+        # slot, so it shows here rather than under finished.
+        stopped)
+          [ "$slot" = 1 ] || continue
+          text="waiting on you, stopped: $detail"
+          ;;
         *) continue ;;
       esac
       line "$key" "$(repo_name "$key")" "$text"
@@ -521,7 +527,7 @@ render() {
     # Most recent first.
     while IFS=$'\t' read -r key st slot detail <&3; do
       case " $outcomes " in *" $st "*) ;; *) continue ;; esac
-      [ "$st" = start-failed ] && continue
+      [ "$st" = start-failed ] || [ "$slot" = 1 ] && continue
       printf '%s\t%s\n' "$(field "$state/outcomes/$key" at)" "$(line "$key" "$(repo_name "$key")" "$st${detail:+ $detail}")"
     done 3<"$state/tick.tsv" | sort -t$'\t' -k1,1nr | cut -f2- | section finished 8
 

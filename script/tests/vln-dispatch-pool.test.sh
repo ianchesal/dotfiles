@@ -254,6 +254,11 @@ tick_state() { awk -F'\t' -v k="$1" '$1 == k { print $2 }' "$state/tick.tsv"; }
 tick_slot() { awk -F'\t' -v k="$1" '$1 == k { print $3 }' "$state/tick.tsv"; }
 tick_detail() { awk -F'\t' -v k="$1" '$1 == k { print $4 }' "$state/tick.tsv"; }
 started_branches() { sed -n 's/^BRANCH=\([^ ]*\) .*/\1/p' "$ADD_CALLS" | paste -sd' ' -; }
+view() { cat "$state/view.txt"; }
+# The view's header without its clock.
+view_header() { head -1 "$state/view.txt" | sed -E 's/  [0-9]{2}:[0-9]{2}:[0-9]{2}//'; }
+# The line number of a section heading, or 0.
+section_at() { grep -nx "$1" "$state/view.txt" | cut -d: -f1 | head -1 | grep . || echo 0; }
 add_calls() { wc -l <"$ADD_CALLS" | tr -d ' '; }
 gh_calls_for() { grep -c -- "--head $1 " "$GH_CALLS" || true; }
 exists() { if [ -e "$1" ]; then echo yes; else echo no; fi; }
@@ -363,9 +368,17 @@ run_once
 check 'stopped state' stopped "$(tick_state VLN-20)"
 check 'stopped with open PR holds the slot' 1 "$(tick_slot VLN-20)"
 check 'its repo stays busy' vln-20 "$(started_branches)"
+# It holds a slot, so the view has to say so where slots are explained: in
+# flight, not under finished, where it could scroll out of sight.
+check 'slot-holding stop is in flight, waiting on Ian' 1 \
+  "$(sed -n '/^in flight$/,/^[a-z]/p' "$state/view.txt" | grep -c '^  VLN-20 .*waiting on you, stopped: branch diverged$')"
+check 'slot-holding stop is not under finished' 0 "$(section_at finished)"
+check 'slot-holding stop is not counted as ended' 'VLN pool  slots 1/5  queued 1  done 0  blocked 0  ended 0' "$(view_header)"
 pr VLN-20 CLOSED https://github.com/persona-id/delta/pull/1
 run_once
 check 'stopped without open PR frees the repo' 'vln-20 vln-21' "$(started_branches)"
+check 'once its PR closes, the stop is under finished' 1 \
+  "$(sed -n '/^finished$/,/^[a-z]/p' "$state/view.txt" | grep -c '^  VLN-20 .*stopped branch diverged$')"
 
 echo 'tick: adopted tickets'
 fresh
@@ -435,11 +448,6 @@ check 'still tracked off the board' blocked "$(tick_state VLN-61)"
 
 # --- The view and the loop ----------------------------------------------------
 
-view() { cat "$state/view.txt"; }
-# The view's header without its clock.
-view_header() { head -1 "$state/view.txt" | sed -E 's/  [0-9]{2}:[0-9]{2}:[0-9]{2}//'; }
-# The line number of a section heading, or 0.
-section_at() { grep -nx "$1" "$state/view.txt" | cut -d: -f1 | head -1 | grep . || echo 0; }
 
 for r in india juliet kilo; do make_repo "$r"; done
 
