@@ -39,6 +39,7 @@ herdr=${HERDR_BIN:-${HERDR_BIN_PATH:-herdr}}
 [ -x "$herdr" ] || herdr=herdr
 gh=${GH_BIN:-gh}
 add_worktree=${ADD_WORKTREE:-$HOME/.config/herdr/add-worktree.sh}
+tick_seconds=${VLN_DISPATCH_TICK:-60}
 
 usage() {
   cat >&2 <<'EOF'
@@ -436,11 +437,153 @@ tick() {
   rm -rf "$tmp"
 }
 
+# --- The view -----------------------------------------------------------------
+
+# How long ago an epoch time was: 45m, 7h, 3d.
+age() {
+  local d
+  d=$(($(now) - $1))
+  [ "$d" -ge 0 ] || d=0
+  if [ "$d" -lt 3600 ]; then
+    echo "$((d / 60))m"
+  elif [ "$d" -lt 172800 ]; then
+    echo "$((d / 3600))h"
+  else
+    echo "$((d / 86400))d"
+  fi
+}
+
+# A ticket's repo, without its owner: from its started record, else the board.
+repo_name() {
+  local repo
+  repo=$(field "$state/started/$1" repo)
+  [ -n "$repo" ] || repo=$(awk -F'\t' -v k="$1" 'NR > 1 && $1 == k { print $3; exit }' "$state/board.tsv" 2>/dev/null)
+  echo "${repo#*/}"
+}
+
+line() {
+  printf '  %-10s %-26s %s\n' "$1" "$2" "$3"
+}
+
+# Print a section: its heading, at most <max> of the lines on stdin, then
+# "+N more". Nothing at all when there are no lines.
+section() {
+  awk -v title="$1" -v max="$2" '
+    NR == 1 { print title }
+    NR <= max { print }
+    END { if (NR > max) print "  +" NR - max " more" }'
+}
+
+render() {
+  local slots used stale queued key st slot detail text started
+  slots=$(field "$state/tick.meta" slots)
+  used=$(field "$state/tick.meta" used)
+  stale=$(field "$state/tick.meta" stale)
+  queued=$(grep -c . "$state/next.tsv" 2>/dev/null)
+
+  {
+    printf 'VLN pool  slots %s/%s  queued %s  done %s  blocked %s  ended %s  %s' \
+      "${used:-0}" "${slots:-?}" "${queued:-0}" \
+      "$(awk -F'\t' '$2 == "done" || $2 == "awaiting-deployment"' "$state/tick.tsv" 2>/dev/null | wc -l | tr -d ' ')" \
+      "$(awk -F'\t' '$2 == "blocked"' "$state/tick.tsv" 2>/dev/null | wc -l | tr -d ' ')" \
+      "$(awk -F'\t' '$2 ~ /^(already-fixed|someone-else|oracle|wont-fix|stopped|start-failed|vanished)$/' "$state/tick.tsv" 2>/dev/null |
+        wc -l | tr -d ' ')" \
+      "$(date +%H:%M:%S)"
+    [ "$stale" = 1 ] && printf '  STALE'
+    echo
+
+    while IFS=$'\t' read -r key st slot detail <&3; do
+      case $st in
+        running)
+          started=$(field "$state/started/$key" started)
+          text=running
+          [ -n "$started" ] && text="running $(age "$started")"
+          ;;
+        waiting) text='waiting on you' ;;
+        pr-open) text="PR open $detail" ;;
+        pr-open-waiting) text="waiting on you, PR open $detail" ;;
+        merged) text='merged, deploying' ;;
+        *) continue ;;
+      esac
+      line "$key" "$(repo_name "$key")" "$text"
+    done 3<"$state/tick.tsv" | section 'in flight' 10
+
+    while IFS=$'\t' read -r key _ _ detail <&3; do
+      if [ -n "$detail" ]; then
+        text="repo busy ($detail)"
+      else
+        text="due $(awk -F'\t' -v k="$key" 'NR > 1 && $1 == k { print $6; exit }' "$state/board.tsv")"
+        [ "$text" = 'due ' ] && text='no due date'
+      fi
+      line "$key" "$(repo_name "$key")" "$text"
+    done 3<"$state/next.tsv" | section 'next up' 10
+
+    # Most recent first.
+    while IFS=$'\t' read -r key st slot detail <&3; do
+      case " $outcomes " in *" $st "*) ;; *) continue ;; esac
+      [ "$st" = start-failed ] && continue
+      printf '%s\t%s\n' "$(field "$state/outcomes/$key" at)" "$(line "$key" "$(repo_name "$key")" "$st${detail:+ $detail}")"
+    done 3<"$state/tick.tsv" | sort -t$'\t' -k1,1nr | cut -f2- | section finished 8
+
+    {
+      while IFS=$'\t' read -r key st slot detail <&3; do
+        case $st in
+          stalled) text='stalled: worker gone (worktree left)' ;;
+          vanished) text='ended without an outcome' ;;
+          pr-closed) text="PR closed unmerged $detail" ;;
+          start-failed) text="start failed: $detail" ;;
+          *) continue ;;
+        esac
+        line "$key" "$(repo_name "$key")" "$text"
+      done 3<"$state/tick.tsv"
+      sed 's/^/  leftover worktree /' "$state/leftovers" 2>/dev/null
+    } | section cleanup 10
+
+    awk -F'\t' 'NR > 1 && ($2 == "manual" || $2 == "skip") { printf "  %-10s %s\n", $1, $7 }' "$state/board.tsv" 2>/dev/null |
+      section 'by hand / skipped' 8
+  } | put "$state/view.txt"
+}
+
+# --- The loop -----------------------------------------------------------------
+
+sleeper=
+release() {
+  [ -n "$sleeper" ] && kill "$sleeper" 2>/dev/null
+  [ -n "${tmp:-}" ] && rm -rf "$tmp"
+  [ "$(cat "$state/pool.pid" 2>/dev/null)" = "$$" ] && rm -f "$state/pool.pid"
+}
+
+loop() {
+  local pid
+  if pid=$(pool_pid); then
+    echo "pool already running (pid $pid)" >&2
+    exit 1
+  fi
+  echo "$$" | put "$state/pool.pid" || die "cannot write $state/pool.pid"
+  trap release EXIT
+  trap 'exit 0' INT TERM HUP
+  while :; do
+    tick
+    render
+    [ -t 1 ] && printf '\033[H\033[2J'
+    cat "$state/view.txt"
+    # A background sleep, so a signal ends the wait at once.
+    sleep "$tick_seconds" &
+    sleeper=$!
+    wait "$sleeper"
+    sleeper=
+  done
+}
+
 cmd_run() {
-  case ${1:-} in
-    --once) tick ;;
+  case $# in
+    0) loop ;;
+    1) [ "$1" = --once ] || usage ;;
     *) usage ;;
   esac
+  tick
+  render
+  cat "$state/view.txt"
 }
 
 main() {

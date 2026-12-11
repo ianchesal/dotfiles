@@ -433,6 +433,123 @@ pool enqueue "$work/b2.tsv"
 run_once
 check 'still tracked off the board' blocked "$(tick_state VLN-61)"
 
+# --- The view and the loop ----------------------------------------------------
+
+view() { cat "$state/view.txt"; }
+# The view's header without its clock.
+view_header() { head -1 "$state/view.txt" | sed -E 's/  [0-9]{2}:[0-9]{2}:[0-9]{2}//'; }
+# The line number of a section heading, or 0.
+section_at() { grep -nx "$1" "$state/view.txt" | cut -d: -f1 | head -1 | grep . || echo 0; }
+
+for r in india juliet kilo; do make_repo "$r"; done
+
+echo 'view'
+fresh
+pool slots 2 >/dev/null
+board "$work/b.tsv" "$(q VLN-101 india 2026-12-13)" "$(q VLN-102 india 2026-12-14)" "$(q VLN-103 juliet)" \
+  "$(q VLN-104 kilo 2026-12-20)" "$(row VLN-109 skip '' '' '' '' 'worked by hand')" "$(row VLN-108 manual '' '' '' '' 'several repos')"
+pool enqueue "$work/b.tsv"
+run_once
+check 'next up gives the due date' 1 "$(view | grep -c '^  VLN-104 .*kilo .*due 2026-12-20$')"
+workspaces "w1|VLN-101|$(wt india vln-101)" "w3|VLN-103|$(wt juliet vln-103)" "w4|VLN-104|$(wt kilo vln-104)"
+agents 'w1|working|' 'w3|working|' 'w4|working|'
+pool outcome VLN-103 blocked 'Eligible: 2026-12-16'
+run_once
+check 'header counts' 'VLN pool  slots 2/2  queued 1  done 0  blocked 1  ended 0' "$(view_header)"
+check 'header clock' 1 "$(head -1 "$state/view.txt" | grep -cE '  [0-9]{2}:[0-9]{2}:[0-9]{2}$')"
+check 'in flight: running' 1 "$(view | grep -c '^  VLN-101 .*india .*running 0m$')"
+check 'next up: repo busy' 1 "$(view | grep -c '^  VLN-102 .*india .*repo busy (VLN-101)$')"
+check 'finished: outcome and detail' 1 "$(view | grep -c '^  VLN-103 .*juliet .*blocked Eligible: 2026-12-16$')"
+check 'by hand: skip reason' 1 "$(view | grep -c '^  VLN-109 .*worked by hand$')"
+check 'by hand: manual reason' 1 "$(view | grep -c '^  VLN-108 .*several repos$')"
+check 'sections in order' 1 "$(
+  a=$(section_at 'in flight') b=$(section_at 'next up') c=$(section_at 'finished') d=$(section_at 'by hand / skipped')
+  [ "$a" -gt 1 ] && [ "$b" -gt "$a" ] && [ "$c" -gt "$b" ] && [ "$d" -gt "$c" ] && echo 1 || echo "$a $b $c $d"
+)"
+check 'empty cleanup section left out' 0 "$(section_at cleanup)"
+NOW=$((NOW + 7200)) run_once
+check 'running for 2h' 1 "$(view | grep -c '^  VLN-101 .*running 2h$')"
+NOW=$((NOW + 3 * 86400)) run_once
+check 'running for 3d' 1 "$(view | grep -c '^  VLN-101 .*running 3d$')"
+pool outcome VLN-102 'done'
+pool outcome VLN-110 start-failed 'no checkout at /nowhere'
+run_once
+check 'done counted' 'VLN pool  slots 2/2  queued 0  done 1  blocked 1  ended 1' "$(view_header)"
+
+echo 'view: other worker states'
+pr VLN-101 OPEN https://github.com/persona-id/india/pull/5
+agents 'w1|idle|blocked: approve a major bump?' 'w4|working|'
+run_once
+check 'waiting with a PR' 1 "$(view | grep -c '^  VLN-101 .*waiting on you, PR open https://github.com/persona-id/india/pull/5$')"
+agents 'w1|idle|' 'w4|working|'
+run_once
+check 'PR open' 1 "$(view | grep -c '^  VLN-101 .*PR open https://github.com/persona-id/india/pull/5$')"
+agents 'w1|idle|' 'w4|idle|'
+run_once
+check 'waiting on you' 1 "$(view | grep -c '^  VLN-104 .*waiting on you$')"
+pr VLN-101 MERGED https://github.com/persona-id/india/pull/5
+run_once
+check 'merged, deploying' 1 "$(view | grep -c '^  VLN-101 .*merged, deploying$')"
+agents
+git -C "$work/src/kilo" worktree add -q "$(wt kilo vln-777)" -b vln-777
+run_once
+check 'stalled goes to cleanup' 1 "$(view | grep -c '^  VLN-104 .*stalled: worker gone (worktree left)$')"
+check 'start failure goes to cleanup' 1 "$(view | grep -c '^  VLN-110 .*start failed: no checkout at /nowhere$')"
+check 'leftover goes to cleanup' 1 "$(view | grep -cx "  leftover worktree $(wt kilo vln-777)")"
+check 'cleanup after next up' 1 "$([ "$(section_at cleanup)" -gt "$(section_at 'in flight')" ] && echo 1 || echo 0)"
+
+echo 'view: stale calls'
+pr VLN-104 OPEN https://github.com/persona-id/kilo/pull/9
+workspaces "w4|VLN-104|$(wt kilo vln-104)"
+agents 'w4|working|'
+run_once
+check 'not stale' 0 "$(head -1 "$state/view.txt" | grep -c STALE || true)"
+HERDR_FAIL=1 run_once
+check 'herdr down: stale' 1 "$(head -1 "$state/view.txt" | grep -c 'STALE$')"
+check 'herdr down: state kept' pr-open "$(tick_state VLN-104)"
+GH_FAIL=1 run_once
+check 'gh down: stale' 1 "$(head -1 "$state/view.txt" | grep -c 'STALE$')"
+check 'gh down: state kept' pr-open "$(tick_state VLN-104)"
+run_once
+check 'back up: not stale' 0 "$(head -1 "$state/view.txt" | grep -c STALE || true)"
+
+echo 'view: long sections'
+fresh
+pool slots 1 >/dev/null
+rows=()
+for i in 01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
+  make_repo "r$i"
+  rows+=("$(q "VLN-2$i" "r$i")")
+done
+board "$work/b.tsv" "${rows[@]}"
+pool enqueue "$work/b.tsv"
+run_once
+check 'next up shows ten' 10 "$(awk '/^next up$/ { on = 1; next } /^[^ ]/ { on = 0 } on && /^  VLN-/' "$state/view.txt" | wc -l | tr -d ' ')"
+check 'then says how many more' 1 "$(grep -cx '  +5 more' "$state/view.txt")"
+
+echo 'loop'
+fresh
+pool slots 1 >/dev/null
+VLN_DISPATCH_TICK=1 "$subject" run >/dev/null 2>&1 &
+loop=$!
+for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  [ -s "$state/view.txt" ] && break
+  sleep 0.5
+done
+check 'loop writes its pid' "$loop" "$(cat "$state/pool.pid" 2>/dev/null)"
+check 'loop draws the view' 1 "$(grep -c '^VLN pool' "$state/view.txt" 2>/dev/null || true)"
+check 'status sees the loop' 0 "$(status_of status)"
+second_rc=0
+second=$(pool run 2>&1 >/dev/null) || second_rc=$?
+check 'second pool refuses' "pool already running (pid $loop)" "$second"
+check 'second pool exits 1' 1 "$second_rc"
+check 'refusal leaves the pid file' "$loop" "$(cat "$state/pool.pid" 2>/dev/null)"
+kill -TERM "$loop"
+wait "$loop" 2>/dev/null || true
+check 'pid file removed on exit' no "$(exists "$state/pool.pid")"
+check 'status after exit' 3 "$(status_of status)"
+check 'run with a bad flag' 2 "$(status_of run --twice)"
+
 if [ "$failures" -gt 0 ]; then
   printf '  %d failure(s)\n' "$failures"
   exit 1
