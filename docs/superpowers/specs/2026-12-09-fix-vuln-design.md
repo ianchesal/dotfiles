@@ -16,10 +16,10 @@ status. Status therefore has to stay accurate: a ticket that is being worked
 shows In Progress, one waiting on upstream shows Blocked, one that has merged
 shows Awaiting Deployment, and one whose fix is live shows Done.
 
-This doc covers the per-ticket worker, `/fix-vuln`. A board dispatcher that
-starts one worker per open ticket across repos comes next, as its own design,
-built on top of this one. The seam between them is the worker's no-argument
-mode in a `vln-NNNNN` worktree.
+This doc covers the per-ticket worker, `/fix-vuln`. The board dispatcher that
+starts one worker per open ticket across repos is its own design, built on top
+of this one: `vln-dispatch`, in
+`docs/superpowers/specs/2026-12-11-vln-dispatch-design.md`.
 
 ## Goals
 
@@ -39,7 +39,7 @@ mode in a `vln-NNNNN` worktree.
 
 ## Non-goals
 
-- The board dispatcher (next design)
+- The board dispatcher (`vln-dispatch`, its own design)
 - Merging PRs. `watch-pr` never merges; Ian does
 - Closing a ticket as Wont Fix on the worker's own judgment
 
@@ -531,22 +531,19 @@ never come from Jira or PR text, which anyone can write (my call).
   per repo); the plan with Ian decides per ticket.
 - The comment wording, within the content listed above and after the fixed
   first lines.
-- The wording of `watch-pr`'s new section for callers.
+- The wording of `watch-pr`'s new section for call## Later: the dispatcher
 
-## Later: the dispatcher
+Built as `vln-dispatch`; see
+`docs/superpowers/specs/2026-12-11-vln-dispatch-design.md`. It differs from
+the sketch that stood here: it does not run steps 1 to 3 itself or batch
+questions to Ian. A bash pool starts a worker per queued ticket, and each
+worker's questions stay in its own workspace. The worker's side of the seam
+is the "Pool workers" rule (record an outcome with `pool.sh outcome` at every
+stop) and removing its own empty worktree when it stops in step 2 or 3. The
+folder-trust prompt turned out not to stop a worker started by
+`add-worktree.sh`.
 
-Out of scope here, noted so the worker doesn't block it: the dispatcher lists
-Ian's open VLN tickets and skips any with a live `VLN-NNNNN` workspace (labelled
-from creation through `LABEL`). For each of the rest it runs the worker's steps
-1 to 3 in its own session, so tickets that stop early never get a workspace, and
-makes step 4's `add-worktree.sh` call with `NO_FOCUS=1` only for the ones that
-pass. Anything the checks would ask Ian comes back to him in one batch from the
-dispatcher, and his answers reach each worker as decisions. Blocked tickets are
-retried once the `Eligible:` date in their `fix-vuln: blocked` comment (from
-Ian's account) has passed; ones Blocked with no fix at all are re-checked on
-every run, which costs nothing because the worker never repeats a comment. Open
-problem for that design: each new worktree path stops at claude's folder-trust
-prompt, so a worker dispatched with `NO_FOCUS=1` waits there until Ian visits
+
 it.
 
 ## Acceptance
@@ -578,3 +575,10 @@ tickets:
   for months, and one of its workers deploys only inside a nightly window, so
   neither a merge to main nor a green deploy run on its own says the fix is
   live.
+- **2026-12-11: pool workers.** For `vln-dispatch`, a worker started by its
+  pool records how it stopped with `pool.sh outcome` (the outcome table is in
+  the skill's ground rules), and one that stops in step 2 or 3 inside an empty
+  `vln-NNNNN` worktree removes the worktree, the branch and then its workspace,
+  instead of leaving them for Ian. Empty means no uncommitted changes, no
+  commits past the default branch, no pushed branch and no `Ian decided:` line
+  in STATUS.md.

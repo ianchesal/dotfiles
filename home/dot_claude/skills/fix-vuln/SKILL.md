@@ -72,6 +72,28 @@ Beside this file: `supply-chain.md` for `supply-chain` tickets,
   with Write or Edit, never a shell redirect: herdr's sidebar reads it through a
   hook that only sees those tools. A ticket with no single repo is planned in
   the invoking session, which writes no STATUS.md (step 1).
+- **Pool workers.** When the prompt file this session started from says
+  vln-dispatch started it, copy the `pool.sh outcome` command it gives into
+  STATUS.md's Gotchas (so a resumed session still has it), and run it at every
+  stop below, before any worktree cleanup or workspace close. The pool can't
+  read Jira: this record is how its view learns how the ticket ended. Asking
+  Ian a question is not a stop; wait for him in the workspace.
+
+  | Where you stop | Outcome |
+  | --- | --- |
+  | Step 2: Done or Wont Fix | `done` / `wont-fix` |
+  | Step 2: Awaiting Deployment with no `vln-NNNNN` PR | `someone-else` |
+  | Step 3.1: Oracle owns it | `oracle` |
+  | Step 3.2: someone else's PR | `someone-else`, with its URL |
+  | Step 3.3: already fixed | `already-fixed` |
+  | Step 3: Blocked, or step 6's age check makes it Blocked | `blocked`, with `Eligible: YYYY-MM-DD` if there is one |
+  | Step 7: Wont Fix | `wont-fix` |
+  | Step 8: Done | `done` |
+  | Step 8: left in Awaiting Deployment | `awaiting-deployment` |
+  | Any other stop that hands the ticket back to Ian (a registry or fetch failure, a diverged branch, Ian says stop) | `stopped`, with why |
+
+  The detail goes after the outcome as plain words, for example
+  `pool.sh outcome VLN-14071 blocked Eligible: 2026-12-16`.
 
 ## Step 1: Find the ticket
 
@@ -183,11 +205,20 @@ the reason, each blocking package and version, and, when every blocker is a
 release under 7 days old, a line `Eligible: YYYY-MM-DD` (the latest of their
 eligible dates). Name any eligible release in a higher major (`cooldown.sh`'s
 `other` line): waiting a few days costs Ian less than a conversation about a
-major bump. Then stop. The dispatcher picks Blocked tickets up again after their
+major bump. Then stop. vln-dispatch picks Blocked tickets up again after their
 eligible date.
 
-A re-run that stops in this step from inside an existing `vln-NNNNN` worktree
-leaves the worktree alone, since it may hold work, and tells Ian.
+**Stopping in step 2 or 3 inside the ticket's `vln-NNNNN` worktree.** A worker
+vln-dispatch started stops here often, and its worktree is empty. Remove it
+when it holds nothing: `git status --porcelain` prints nothing,
+`git rev-list origin/<default>..HEAD` prints nothing,
+`git ls-remote --heads origin vln-NNNNN` prints nothing, and STATUS.md has no
+`Ian decided:` lines. Then, in this order: report to Ian, record the outcome
+(pool workers), and from the main checkout run `git worktree remove <worktree>`
+(never `--force`; if it refuses, stop and ask) and `git branch -D vln-NNNNN`.
+Close the workspace last, guarded as step 8 does, since closing it ends the
+session. If any of the four checks fails, leave the worktree alone, since it
+may hold work, and tell Ian.
 
 ## Step 4: Get into the worktree
 
@@ -230,7 +261,7 @@ may hold work nobody pushed. Outside herdr, `git worktree add
 `git worktree add <repo>__worktrees/vln-NNNNN -b vln-NNNNN origin/vln-NNNNN`.
 
 Focus moves to the new workspace (no `NO_FOCUS`), because Ian started this run
-and is watching; the dispatcher passes `NO_FOCUS=1`. Report the new workspace
+and is watching; vln-dispatch's pool passes `NO_FOCUS=1`. Report the new workspace
 and stop. The new session repeats steps 1 to 3, which is cheap and catches
 anything that changed in between. If its claude stops at the folder-trust
 prompt, say which workspace needs Ian.
