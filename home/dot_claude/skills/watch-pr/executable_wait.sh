@@ -4,8 +4,8 @@
 #
 # Usage: wait.sh <https://github.com/OWNER/REPO/pull/N> [since]
 #
-#   since  ISO-8601 UTC time (2026-11-24T16:45:00Z) you started your last read
-#          of the PR; default now. Checks that finished, and comments or
+#   since  ISO-8601 UTC time (2026-11-24T16:45:00Z), from the `since` line the
+#          last run printed; default now. Checks that finished, and comments or
 #          reviews written or edited, after it count as new.
 #
 # Prints one line per event and exits 0:
@@ -20,6 +20,14 @@
 #   inline <author> <url>            a line comment or thread reply
 # Exits 8 printing `timeout` after PR_WAIT_MAX seconds with nothing new, 1 when
 # gh keeps failing, 2 on bad arguments.
+#
+# Every exit but exit 2 then prints, as its last line:
+#   since <time>                     where the next run starts: just before this
+#                                    run's last full look at the PR, less a few
+#                                    seconds, and never earlier than `since`.
+#                                    Re-arm with it, not a fresh `date`: anything
+#                                    dated between this run's last look and that
+#                                    `date` would never be reported
 #
 # The watch-pr skill runs this as a background job, so the harness wakes the
 # agent when it exits. It polls because `gh event listen` has no event for
@@ -46,10 +54,16 @@ num=${BASH_REMATCH[3]}
 since=${2:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 [[ $since =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || usage
 
+# The next run's `since`. It moves forward after each snapshot this run checks
+# in full (the loop below), never back past `since`.
+next_since=$since
+
 # Snapshots go through files: a long thread passed as one argument would hit
 # Linux's 128 KiB single-argument limit.
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Every exit from here on, a crash included, ends with the `since` line, so the
+# caller can always re-arm without a gap.
+trap 'rm -rf "$work"; echo "since $next_since"' EXIT
 
 # gh prints a `gh event listen` hint on stderr for PR URLs. Keep stderr aside
 # and show it only when a call fails for good.
@@ -130,11 +144,27 @@ events() {
         | "\(.kind) \(.author) \(if .state then .state + " " else "" end)\(.url)")' "$work/snap.json"
 }
 
+# How many seconds before each snapshot the next run's `since` starts. Late
+# loses an event for good: a check that failed after the last snapshot, but is
+# dated before the next run's `since`, is never reported. Early costs at most
+# one repeat of a line this run already printed. The margin covers timestamps
+# cut to the second (up to 1s), this machine's clock against GitHub's (well
+# under 1s with NTP) and GitHub dating a write a moment before it can be read
+# back. Keep it below the few seconds a session takes to re-arm, or a repeat
+# can come back more than once.
+since_margin=5
+
+# The UTC time $1 seconds ago, in GitHub's timestamp form. jq does the
+# formatting because GNU and BSD date disagree on how to format an epoch.
+utc_ago() { jq -nr --argjson back "$1" 'now - $back | floor | todate'; }
+
 start=$(date +%s)
 failures=0
 base_head=
 base_mergeable=
 while :; do
+  # Taken before the snapshot: anything dated later may be missing from it.
+  looked=$(utc_ago "$since_margin")
   if snapshot; then
     failures=0
     if [ -z "$base_head" ]; then
@@ -142,6 +172,8 @@ while :; do
       base_mergeable=$(jq -r .mergeable "$work/snap.json")
     fi
     out=$(events)
+    # Everything dated up to $looked has now been checked.
+    if [[ $looked > $next_since ]]; then next_since=$looked; fi
     if [ -n "$out" ]; then
       printf '%s\n' "$out"
       exit 0

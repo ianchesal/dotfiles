@@ -70,9 +70,8 @@ When a caller started the watch, step 7 goes on to the caller's next step (for
 ~/.claude/skills/watch-pr/wait.sh "$pr" "$since"
 ```
 
-`since` is the UTC time you started your last read of the PR
-(`date -u +%Y-%m-%dT%H:%M:%SZ`). On the first arm, straight after opening the
-PR, leave it off; it defaults to now.
+`since` is the time on the `since` line the last waiter printed (step 3). On
+the first arm, straight after opening the PR, leave it off; it defaults to now.
 
 Run it with Bash `run_in_background: true`. It blocks until something needs
 you, then exits, and the harness wakes you when it does. You never poll or
@@ -82,11 +81,15 @@ the side-pane rule would otherwise apply. Keep one waiter per PR, never two.
 
 ## 3. On each wake
 
-Before reading anything, take a new `since=$(date -u +%Y-%m-%dT%H:%M:%SZ)`.
-Then handle every line the waiter printed:
+The waiter's last line is `since <time>`: just before its last look at the PR,
+less a few seconds. Set `since` to that time. If it printed no `since` line (it
+was killed, or exited 2 on bad arguments), take
+`since=$(date -u +%Y-%m-%dT%H:%M:%SZ)` before reading anything. Then handle
+every line the waiter printed:
 
 | Line | Do |
 | --- | --- |
+| `since <time>` | Not an event. It's the `since` for the re-arm (above) |
 | `failed <check> <url>` | Step 4 |
 | `comment`, `review` or `inline` | Step 5 |
 | `checks-done pass=N fail=M` | With `fail=0` and nothing unanswered, step 6 |
@@ -94,10 +97,17 @@ Then handle every line the waiter printed:
 | `conflict` | Ask Ian (above) |
 | `state MERGED` or `state CLOSED` | Step 7 |
 | `timeout` (exit 8) | Twelve quiet hours. Re-arm once; a second timeout in a row ends the watch (step 7), unless a calling skill asked to re-arm until merged or closed (see When another skill starts the watch) |
-| Anything else (non-zero exit, no output) | Re-arm once. If it fails again, give Ian its stderr and end the watch |
+| Any other non-zero exit (`gh` kept failing, or a crash) | Re-arm once. If it fails again, give Ian its stderr and end the watch |
 
-Then re-arm (step 2) with the `since` you took at the top of the wake, so
-anything that landed while you worked wakes you again instead of slipping past.
+Then re-arm (step 2) with that `since`, so anything that landed after the
+waiter's last look, while it was exiting or while you worked, wakes you again
+instead of slipping past. Never swap in a fresh `date` when the waiter printed
+a `since`: a check that failed between its last look and your `date` would
+never be reported.
+
+Because `since` starts a few seconds early, a line you just handled can come
+back once, straight after you re-arm. Check it against what you just did
+before acting on it a second time.
 
 ## 4. A check failed
 

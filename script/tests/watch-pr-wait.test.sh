@@ -30,6 +30,11 @@ check() {
 # poll's file and then to $FIX/<name>.json, and applies --jq to it the way gh
 # does (strings raw, objects compact). A commit's status history also bumps
 # $FIX/status-calls, so a test can check it was never fetched.
+#
+# Every call fails while $FIX/fail exists, and every `pr view` after the Nth
+# when $FIX/fail-after holds N. Each `pr view` writes its epoch second to
+# $FIX/viewed-at. $FIX/slow holding N makes the reviews call take N seconds,
+# as a long paginated thread does.
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
@@ -44,9 +49,21 @@ for arg in "$@"; do
   prev=$arg
 done
 case "$*" in
-  'pr view '*) echo $(($(cat "$FIX/polls" 2>/dev/null || echo 0) + 1)) >"$FIX/polls"; name=view ;;
+  'pr view '*)
+    polls=$(cat "$FIX/polls" 2>/dev/null || echo 0)
+    if [ -e "$FIX/fail-after" ] && [ "$polls" -ge "$(cat "$FIX/fail-after")" ]; then
+      echo 'HTTP 502: Bad Gateway' >&2
+      exit 1
+    fi
+    echo $((polls + 1)) >"$FIX/polls"
+    date +%s >"$FIX/viewed-at"
+    name=view
+    ;;
   *'/issues/'*'/comments '*) name=issues ;;
-  *'/reviews '*) name=reviews ;;
+  *'/reviews '*)
+    [ ! -e "$FIX/slow" ] || sleep "$(cat "$FIX/slow")"
+    name=reviews
+    ;;
   *'/pulls/'*'/comments '*) name=inline ;;
   *'/commits/'*'/statuses'*) echo x >>"$FIX/status-calls"; name=statuses ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 64 ;;
@@ -111,14 +128,28 @@ fresh() {
   mkdir -p "$fix"
 }
 
-# wait_for <max seconds> [args...] -- run the waiter; sets $out and $rc.
+# wait_for <max seconds> [args...] -- run the waiter, polling every $interval
+# seconds. Sets $rc, $out (every line but `since`), $next (the time on the
+# `since` line, empty without one) and $last (the last line).
+interval=0
 wait_for() {
   local max=$1
   shift
   rc=0
-  FIX=$fix GH_BIN=$work/bin/gh PR_WAIT_INTERVAL=0 PR_WAIT_MAX=$max \
+  FIX=$fix GH_BIN=$work/bin/gh PR_WAIT_INTERVAL=$interval PR_WAIT_MAX=$max \
     "$subject" "$@" >"$work/out" 2>"$work/err" || rc=$?
-  out=$(cat "$work/out")
+  out=$(grep -v '^since ' "$work/out" || true)
+  next=$(sed -n 's/^since //p' "$work/out")
+  last=$(tail -n 1 "$work/out")
+}
+
+# stamp <epoch> -- the GitHub timestamp for an epoch second.
+stamp() { jq -nr --argjson t "$1" '$t | todate'; }
+# within <timestamp> <lo epoch> <hi epoch> -- "yes" when lo <= timestamp <= hi.
+within() {
+  local t
+  t=$(jq -nr --arg t "$1" '$t | fromdate' 2>/dev/null) || t=
+  if [ -n "$t" ] && [ "$t" -ge "$2" ] && [ "$t" -le "$3" ]; then echo yes; else echo "no: '$1'"; fi
 }
 
 echo "watch-pr-wait"
@@ -129,6 +160,7 @@ wait_for 0 https://github.com/acme/app
 check "rejects a URL that isn't a PR" "2" "$rc"
 wait_for 0 "$pr" yesterday
 check "rejects a since that isn't ISO-8601 UTC" "2" "$rc"
+check "bad arguments print no since line" "" "$next"
 
 # --- quiet PR: timeout ----------------------------------------------------
 fresh quiet
@@ -136,6 +168,7 @@ view view.json OPEN aaa MERGEABLE "$(run_check COMPLETED SUCCESS "$before" build
 comment issues.json alice "$before" https://c/1
 wait_for 0 "$pr" "$since"
 check "nothing newer than since times out with exit 8" "8:timeout" "$rc:$out"
+check "and ends with the since line" "since" "${last%% *}"
 check "gh's stderr hint stays out of the output" "" "$(cat "$work/err")"
 
 # --- merged or closed -----------------------------------------------------
@@ -273,6 +306,61 @@ touch "$fix/fail"
 wait_for 60 "$pr" "$since"
 check "gh failing every poll gives up with exit 1" "1" "$rc"
 check "and shows gh's error" "1" "$(grep -c 'HTTP 502' "$work/err")"
+check "and ends with the since it was given, having never looked" "since $since" "$last"
+
+fresh gh-flaky
+view view.json OPEN aaa MERGEABLE
+echo 1 >"$fix/fail-after"
+interval=1
+t0=$(date +%s)
+wait_for 60 "$pr" "$since"
+interval=0
+check "gh failing after a good poll gives up with exit 1" "1" "$rc"
+check "and its since comes from the good poll, not the failed ones" "yes" "$(within "$next" $((t0 - 5)) $((t0 - 3)))"
+
+# --- the since line: where the next run starts --------------------------------
+fresh since-event
+view view.json OPEN aaa MERGEABLE
+comment reviews.json bob "$after" https://r/1 COMMENTED
+t0=$(date +%s)
+wait_for 0 "$pr" "$since"
+t1=$(date +%s)
+check "an event exit ends with the since line" "0:since" "$rc:${last%% *}"
+check "dated 5s before the waiter's last look" "yes" "$(within "$next" $((t0 - 5)) $((t1 - 5)))"
+
+fresh since-floor
+view view.json OPEN aaa MERGEABLE
+wait_for 0 "$pr" 2099-01-01T00:00:00Z
+check "since never moves back past the one it was given" "8:2099-01-01T00:00:00Z" "$rc:$next"
+
+# The re-arm gap as it hit https://github.com/persona-id/persona-infra-dashboard/pull/2412
+# on 2026-12-14. Run 1 wakes on a bot review. A Buildkite job fails while run
+# 1's snapshot is still reading reviews, so run 1 never sees it, and the session
+# then takes a fresh `date`. The build finishes minutes later; its second
+# failure post doesn't move the status's time, which stays at the first.
+fresh gap
+view view.1.json OPEN aaa MERGEABLE "$(status_check PENDING "$earlier" buildkite/app)"
+posts statuses.1.json buildkite/app pending "$earlier"
+comment reviews.json 'cursor[bot]' "$after" https://r/bot COMMENTED
+echo 2 >"$fix/slow"
+wait_for 0 "$pr" "$since"
+check "run 1 wakes on the bot review" "0:review cursor[bot] COMMENTED https://r/bot" "$rc:$out"
+armed=$next
+looked=$(cat "$fix/viewed-at")
+failed_at=$(stamp $((looked + 1)))
+finished_at=$(stamp $((looked + 240)))
+fresh_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+check "the job failed after run 1 read the checks, and before the fresh date" "yes" \
+  "$(if [[ $failed_at < $fresh_date ]]; then echo yes; else echo "no: $failed_at $fresh_date"; fi)"
+rm "$fix/slow"
+view view.2.json OPEN aaa MERGEABLE "$(status_check FAILURE "$finished_at" buildkite/app)"
+posts statuses.2.json buildkite/app failure "$finished_at" buildkite/app failure "$failed_at" \
+  buildkite/app pending "$earlier"
+wait_for 0 "$pr" "$fresh_date"
+check "re-armed with the fresh date, run 2 never reports the failure (the old step 3)" "8:timeout" "$rc:$out"
+wait_for 0 "$pr" "$armed"
+check "re-armed with run 1's since, run 2 reports it" \
+  "0:failed buildkite/app https://bk/buildkite/app|checks-done pass=0 fail=1" "$rc:$(printf '%s' "$out" | tr '\n' '|')"
 
 if [ "$failures" -gt 0 ]; then
   echo "$failures failure(s)"
