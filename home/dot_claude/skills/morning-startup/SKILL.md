@@ -42,7 +42,7 @@ are reachable. Run the following probe calls **in parallel**:
 |--------|-----------|
 | Google Calendar | `mcp__claude_ai_Google_Calendar__list_calendars` |
 | Slack | `mcp__claude_ai_Slack__slack_search_users` with query `{{SLACK_USER_ID}}` |
-| Jira | `mcp__claude_ai_Atlassian__atlassianUserInfo` |
+| Jira | `mcp__claude_ai_Atlassian_MCP__atlassianUserInfo` |
 | Notion | `mcp__claude_ai_Notion__notion-fetch` with id `{{NOTION_STARTUP_DATA_SOURCE}}` |
 | Gmail | `mcp__claude_ai_Gmail__list_labels` |
 
@@ -365,7 +365,7 @@ Omit the Incidents block entirely if no incident earns a badge.
 
 ### 3c. Jira — Assigned Issues
 
-Use `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with cloud ID
+Use `mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql` with cloud ID
 `{{JIRA_CLOUD_ID}}`.
 
 Run these queries:
@@ -957,7 +957,7 @@ For each attendee, search Slack using mcp__claude_ai_Slack__slack_search_public_
 - If an attendee has no Slack activity: note "no recent Slack context"
 
 **Step B — Topic context (Jira):**
-Use mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql with cloudId {{JIRA_CLOUD_ID}}:
+Use mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql with cloudId {{JIRA_CLOUD_ID}}:
 - JQL: `text ~ "[2-3 keywords from meeting title]" AND statusCategory != Done ORDER BY updated DESC`
 - Take the top 3 most relevant results
 - If no results: note "no related Jira tickets found"

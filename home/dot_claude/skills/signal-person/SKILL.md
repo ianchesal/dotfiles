@@ -39,8 +39,8 @@ Gather all sources simultaneously. The user is a manager — read everything at 
 leadership level, not the IC level.
 
 ### 1a. Jira
-Resolve the person's account ID with `mcp__claude_ai_Atlassian__lookupJiraAccountId`
-(by display name), then use `mcp__claude_ai_Atlassian__searchJiraIssuesUsingJql` with the
+Resolve the person's account ID with `mcp__claude_ai_Atlassian_MCP__getPeopleInfo`
+(`name` = display name; if it returns candidates, disambiguate by email — never guess), then use `mcp__claude_ai_Atlassian_MCP__searchJiraIssuesUsingJql` with the
 cloud ID from morning-startup config. JQL:
 `assignee = "[accountId]" AND statusCategory != Done ORDER BY updated DESC`
 
