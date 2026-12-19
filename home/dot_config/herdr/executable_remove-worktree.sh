@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Remove the focused worktree workspace and its branch -- the herdr twin of
-# `workmux remove`, the undo of add-worktree.sh.
+# Remove the focused worktree workspace and its branch, the undo of
+# add-worktree.sh.
 #
 # Bound in config.toml as a popup. `herdr worktree remove` would leave the
 # branch, and it closes the workspace this popup runs in -- which kills the

@@ -77,8 +77,7 @@ next_agent = "prefix+}"
 previous_agent = "prefix+{"
 
 # herdr's own worktree removal: confirms, takes the checkout and the workspace,
-# keeps the branch. prefix+shift+a below is the workmux-style one that also
-# deletes the branch.
+# keeps the branch. prefix+shift+a below also deletes the branch.
 remove_worktree = "prefix+shift+k"
 
 # prefix+o is "open worktree" below. herdr's default there is
@@ -136,7 +135,7 @@ description = "open repo"
 width = "80%"
 height = "40%"
 
-# tmux's prefix+w "add": worktree in <repo>__worktrees/, new workspace, claude.
+# Add: worktree in <repo>__worktrees/, new workspace, claude.
 [[keys.command]]
 key = "prefix+a"
 type = "popup"
@@ -145,8 +144,8 @@ description = "add worktree + claude"
 width = "80%"
 height = "20%"
 
-# tmux's prefix+w "open" (workmux open): fzf the repo's worktrees, focus the
-# one picked, or open it as a workspace and start claude in it.
+# Open: fzf the repo's worktrees, focus the one picked, or open it as a
+# workspace and start claude in it.
 [[keys.command]]
 key = "prefix+o"
 type = "popup"
@@ -155,8 +154,8 @@ description = "open worktree"
 width = "80%"
 height = "40%"
 
-# tmux's prefix+w "remove" (workmux remove): the focused worktree, its branch
-# and its workspace, asking before each destructive step.
+# Remove: the focused worktree, its branch and its workspace, asking before
+# each destructive step.
 [[keys.command]]
 key = "prefix+shift+a"
 type = "popup"

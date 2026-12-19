@@ -5,7 +5,6 @@
 # run_once_before_20-brew-bundle.sh bootstrap script does that for you; brew/trusted
 # is the declared list. Every tap here needs an entry there.
 tap "nikitabobko/tap" if OS.mac?
-tap "raine/workmux"
 # macOS-only: the Mac drives the ~/src/handoff sync (`handoff-sync`, run by
 # `gcw`); the workstation end only needs the agent mutagen installs over ssh.
 tap "mutagen-io/mutagen" if OS.mac?
@@ -33,7 +32,6 @@ brew "node"
 brew "oh-my-posh"
 brew "pyenv"
 brew "pyenv-virtualenv"
-brew "raine/workmux/workmux"
 brew "ripgrep"
 brew "shellcheck"
 brew "socat"

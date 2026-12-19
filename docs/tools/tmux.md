@@ -13,6 +13,7 @@ tmux.conf            Main config: plugin list, key bindings, popups, options
                      (TPM bootstrap `run '~/.config/tmux/plugins/tpm/tpm'` MUST be the last line)
 theme.conf           VHS Era theme: status bar segments, pane/window styling
 git-aware-popup.sh   Resolves popup dir/name from the git root (used by the `prefix g` popup)
+open-repo.sh         Opens a checkout under ~/src as its own session (`prefix w` menu)
 battery.sh           Status-bar battery/UPS widget (macOS pmset, Linux NUT, no-op on WSL2)
 open-url.sh          Cross-platform URL opener for tmux-fzf-url (open/wslview/xdg-open)
 24-bit-color.sh      Prints a 24-bit color test ramp (just tmux::test-terminal)

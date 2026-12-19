@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
 # Make a git worktree for a branch, open it as a herdr workspace and start
-# claude in it -- the herdr twin of tmux's prefix+w "add" (workmux add).
+# claude in it.
 #
 # Bound in config.toml as a popup, so it runs in the focused pane's directory.
 # Works from the repo or any of its worktrees: herdr only creates worktrees from
 # the main checkout, so the root is resolved through git's common dir. A new
 # branch is cut from the current HEAD; an existing one is checked out. The
-# checkout lands in <repo>__worktrees/<branch>, the layout workmux uses, with
-# any / in the branch flattened to -.
+# checkout lands in <repo>__worktrees/<branch>, with any / in the
+# branch flattened to -.
 #
 # claude stopping at its "trust this folder" prompt counts as started: every
 # new worktree path asks once.

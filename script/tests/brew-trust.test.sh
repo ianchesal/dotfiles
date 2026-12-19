@@ -51,13 +51,13 @@ echo "brew-trust"
 
 # --- kinds map onto the right flags, in file order --------------------------
 cat >"$work/trusted" <<'LIST'
-formula raine/workmux/workmux
+formula some/tap/tool
 tap nikitabobko/tap
 cask some/tap/thing
 LIST
 run_trust
 check "maps kind onto the --flag" \
-  "--formula raine/workmux/workmux --tap nikitabobko/tap --cask some/tap/thing" "$(calls)"
+  "--formula some/tap/tool --tap nikitabobko/tap --cask some/tap/thing" "$(calls)"
 
 # --- comments and blank lines are skipped ------------------------------------
 cat >"$work/trusted" <<'LIST'

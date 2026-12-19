@@ -8,15 +8,12 @@
 # is noise in a session list. The basename itself stays the lookup key, so
 # stripping the label cannot collide persona-web with a separate web checkout.
 #
-# This used to open a long-running pax lead in a second window, with a stable
-# --session-id and a per-repo PAX_COMPUTER_PORT from a port registry. That was
-# dropped in October 2026 while pax is out of use; the git history has it if it
-# comes back. Re-opening an existing session only focuses it.
+# Re-opening an existing session only focuses it.
 #
-# Seams for script/tests/pax-open-repo.test.sh:
+# Seams for script/tests/tmux-open-repo.test.sh:
 #   SRC_ROOT      -- where checkouts live (default: $HOME/src)
 #   TMUX_BIN      -- tmux executable (default: tmux)
-#   PAX_LIST_ONLY -- when non-empty, print "<name> <path>" per repo and exit
+#   LIST_ONLY -- when non-empty, print "<name> <path>" per repo and exit
 
 set -euo pipefail
 
@@ -48,7 +45,7 @@ focus_session() {
 open_repo() {
   local name=$1 path session
   path=$(path_for "$name") || {
-    echo "pax-open-repo: no repo named '$name' under $src_root" >&2
+    echo "open-repo: no repo named '$name' under $src_root" >&2
     return 1
   }
   # Label only -- the lookup above stays on the unstripped basename.
@@ -60,7 +57,7 @@ open_repo() {
   # Checked explicitly: open_repo is called from a `||` context, which disables
   # errexit inside it, so an unchecked tmux failure here would still exit 0.
   "$tmux_bin" new-session -d -s "$session" -c "$path" -n shell || {
-    echo "pax-open-repo: could not create session '$session'" >&2
+    echo "open-repo: could not create session '$session'" >&2
     return 1
   }
   focus_session "$session"
@@ -76,7 +73,7 @@ pick_repo() {
   list_repos | sed 's|.*/||' | FZF_DEFAULT_OPTS="$opts" fzf
 }
 
-if [ -n "${PAX_LIST_ONLY:-}" ]; then
+if [ -n "${LIST_ONLY:-}" ]; then
   list_repos | while IFS= read -r path; do
     printf '%s %s\n' "$(basename "$path")" "$path"
   done
@@ -89,10 +86,10 @@ name=${1:-}
 
 open_repo "$name" || {
   # Only pause when there is a tty to pause for: the popup needs the message to
-  # stay on screen, but script/tests/pax-open-repo.test.sh would hang on it.
+  # stay on screen, but script/tests/tmux-open-repo.test.sh would hang on it.
   if [ -t 0 ]; then
     echo
-    echo "pax-open-repo failed. Press any key to close."
+    echo "open-repo failed. Press any key to close."
     read -r -n 1 -s
   fi
   exit 1

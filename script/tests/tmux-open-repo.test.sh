@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 #
-# Tests for home/dot_config/tmux/workmux/executable_pax-open-repo.sh. Drives the
+# Tests for home/dot_config/tmux/executable_open-repo.sh. Drives the
 # script against a fake tmux and a scratch ~/src so no real session is created.
 #
-# Run: script/tests/pax-open-repo.test.sh
+# Run: script/tests/tmux-open-repo.test.sh
 
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-subject=$here/../../home/dot_config/tmux/workmux/executable_pax-open-repo.sh
+subject=$here/../../home/dot_config/tmux/executable_open-repo.sh
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -55,20 +55,19 @@ run() {
     "$subject" "${@:2}" >"$work/out" 2>"$work/err"
 }
 
-echo "pax-open-repo"
+echo "tmux-open-repo"
 
 # --- enumeration finds both depths and excludes worktree storage -------------
-PAX_LIST_ONLY=1 SRC_ROOT=$src "$subject" >"$work/list" 2>&1
+LIST_ONLY=1 SRC_ROOT=$src "$subject" >"$work/list" 2>&1
 check "lists both repo depths" "nested persona-web toplevel" "$(awk '{print $1}' "$work/list" | sort | tr '\n' ' ' | sed 's/ $//')"
 check "excludes __worktrees" "0" "$(grep -c '__worktrees' "$work/list" || true)"
 
-# --- a new session is a single shell window, with no pax window -------------
+# --- a new session is a single shell window --------------------------
 run "$work/tmux" toplevel
 check "creates a detached session named for the repo" "1" \
   "$(grep -c -- "^new-session -d -s toplevel -c $src/toplevel -n shell$" "$work/calls" || true)"
 check "opens no second window" "0" "$(grep -c -- 'new-window' "$work/calls" || true)"
 check "does not split the shell window" "0" "$(grep -c -- 'split-window' "$work/calls" || true)"
-check "does not launch pax" "0" "$(grep -c -e 'PAX_COMPUTER_PORT' -e '--session-id' "$work/calls" || true)"
 check "focuses the new session" "1" "$(grep -c -- 'switch-client -t =toplevel' "$work/calls" || true)"
 
 # --- persona- is stripped from the session name, not from the lookup key -----

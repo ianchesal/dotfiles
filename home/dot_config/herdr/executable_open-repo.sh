@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
 # Open a repo as its own herdr workspace with a shell at the repo root -- the
-# herdr twin of ../tmux/workmux/pax-open-repo.sh (tmux's prefix+w "open repo").
+# herdr twin of ../tmux/open-repo.sh (tmux's prefix+w "open repo").
 #
 # Bound in config.toml as a popup. fzf picks a checkout under ~/src; if a
 # workspace is already open on that checkout it is focused, otherwise a new one
-# is created there. The label drops a persona- prefix, as pax-open-repo.sh does.
+# is created there. The label drops a persona- prefix, as the tmux script does.
 #
 # Seams for script/tests/herdr-open-repo.test.sh:
 #   SRC_ROOT  -- where checkouts live (default: $HOME/src)

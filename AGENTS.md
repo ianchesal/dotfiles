@@ -151,9 +151,6 @@ This file provides guidance to AI agents working on this repository.
 - Stop managing: `chezmoi forget <path>`; remove entirely: `chezmoi destroy <path>`
 - List all tasks: `just --list --list-submodules` (just owns **only** the update fan-out and a few tool utilities — it deploys nothing, and there is no `all` or `clean`)
 - See `docs/chezmoi-workflows.md` for the full day-to-day workflows
-- See `docs/pax-workflow.md` for the design/dispatch/implement loop: repo-per-tmux-session
-  with a shell window up front (`open repo` no longer launches pax), Claude planning in worktree windows, and the
-  `workingDir` handoff
 - Verify chezmoi still behaves as this layout assumes (run after a chezmoi
   upgrade): `script/verify-chezmoi-assumptions.sh` — scratch-dir only, never
   touches the real home
@@ -223,8 +220,8 @@ This file provides guidance to AI agents working on this repository.
   **copied like everything else, not symlinked** — `nvim/` is the only `symlink_`
   entry that points into the repo, so a tmux edit needs a `chezmoi apply` to go live
 - Main configuration in `tmux.conf`, theme in `theme.conf`. Also present:
-  `theme-gcw.conf` (cloud-workstation variant), `tmux-lite.conf`, and a
-  `workmux/` subdirectory of helper scripts
+  `theme-gcw.conf` (cloud-workstation variant), `tmux-lite.conf`, and
+  `executable_open-repo.sh` (`prefix+w` → "open repo")
 - `tmux-lite.conf` is the standalone twin of the bash fallback: one file, no
   TPM, no plugins, no helper scripts, tmux 3.0+. It inlines the plugin
   behaviour that shapes the feel (vim-tmux-navigator's `C-h/j/k/l`, tmux-yank
@@ -246,8 +243,10 @@ This file provides guidance to AI agents working on this repository.
 
 - herdr (https://herdr.dev) is an agent-aware multiplexer, trialled as a tmux
   replacement from October 2026 and the daily driver since November 2026. The
-  tmux and workmux configs are still deployed, but no Claude skill or hook
-  depends on them any more; nothing starts herdr automatically
+  tmux config is still deployed, but no Claude skill or hook depends on it any
+  more; nothing starts herdr automatically. workmux was removed in December
+  2026: `home/.chezmoiremove` deletes its configs, but the formula and its tap
+  have to be uninstalled by hand on each machine
 - Installed from homebrew-core (`brew/Brewfile`), so `just brew::update` owns
   upgrades and `update.version_check = false` keeps herdr's own updater quiet
 - Source state is `home/dot_config/herdr/`: `config.toml`,
@@ -265,8 +264,7 @@ This file provides guidance to AI agents working on this repository.
   `prefix+d` detaches, `prefix+g`/`prefix+h` are the lazygit/gh-dash popups,
   `Shift-Left/Right` switch tabs, `prefix+|`/`_`/`\` split, `prefix+c` opens a
   tab without the name prompt. `prefix+h` is taken, so `focus_pane_left` moved
-  to `ctrl+alt+h`. workmux has no herdr backend; the two `prefix+w` items that
-  matter are rebuilt as popups. `prefix+f` (`open-repo.sh`) is "open repo":
+  to `ctrl+alt+h`. `prefix+f` (`open-repo.sh`) is "open repo":
   fzf a checkout under `~/src`, focus its workspace or create one at the root.
   herdr records a workspace's `worktree.checkout_path` only once it has
   worktrees of its own, so a plain workspace is matched by label, as tmux
@@ -287,7 +285,7 @@ This file provides guidance to AI agents working on this repository.
   until herdr detects claude, then `agent rename`s it to the branch's agent
   name. herdr's own `prefix+shift+g` still works but opens a bare shell in
   `~/.herdr/worktrees`
-- `prefix+o` (`open-worktree.sh`) is workmux's "open": fzf the repo's linked
+- `prefix+o` (`open-worktree.sh`) is "open": fzf the repo's linked
   worktrees (open ones marked), then `herdr worktree open`, which focuses the
   workspace if one exists and otherwise creates it, adopting a plain
   `prefix+f` workspace as the group parent rather than duplicating it. Only a
@@ -295,7 +293,7 @@ This file provides guidance to AI agents working on this repository.
   (`claude-oracle` when the shell has it). herdr's default `prefix+o`
   (`open_notification_target`) is unbound by name in `config.toml`: if a
   config names both, herdr keeps the built-in and drops the command
-- `prefix+shift+a` (`remove-worktree.sh`) is workmux's "remove": the focused
+- `prefix+shift+a` (`remove-worktree.sh`) is "remove": the focused
   worktree, its branch and its workspace, with a y/N before the removal, before
   forcing past dirty files, and before `-D` on an unmerged branch. It must not
   use `herdr worktree remove`: that closes the workspace the popup runs in,
@@ -385,14 +383,13 @@ This file provides guidance to AI agents working on this repository.
   allowed where re-adding or templating the file is not. `CLAUDE_SETTINGS`
   points it at a copy. `just doctor` flags a machine that still needs it.
   Tests: `script/tests/herdr-claude-hooks.test.sh`
-- The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr,
-  not workmux (November 2026: herdr replaced tmux+workmux as the daily driver). Both
+- The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr. Both
   dispatchers, the `fix-vuln` skill and `vln-dispatch`'s worker pool go through
   `add-worktree.sh`'s non-interactive inputs (`BRANCH`, `BASE`, `PROMPT_FILE`,
   `NO_FOCUS=1`, and `LABEL`, which names the new workspace: `fix-vuln` and the
   pool pass `VLN-NNNNN`), which also records
   `branch.<b>.herdr-base`, the branch `/merge` fast-forwards and `/rebase`
-  targets (they fall back to `workmux-base`, then `main`). `/merge` ends by
+  targets (they fall back to `workmux-base`, for worktrees workmux made, then `main`). `/merge` ends by
   closing its own workspace, so a coordinator sees the agent go away and
   confirms the merge from git
 - Testing from inside tmux: the outer tmux's vim-tmux-navigator eats
@@ -535,7 +532,7 @@ This file provides guidance to AI agents working on this repository.
   so it is absent from the source state by design and exists only on the box
 - Use descriptive git aliases that enhance workflow speed
 - Git hooks stored in `hooks/` (`executable_pre-push` prevents pushing fixup
-  commits; `workmux-status` backs the worktree tooling)
+  commits)
 - GitHub CLI configuration in `home/dot_config/gh/config.yml` with helpful aliases
 - GitHub Dashboard config in `home/dot_config/gh-dash/config.yml` for PR
   management, with `config-work.yml` alongside it as a work-machine overlay

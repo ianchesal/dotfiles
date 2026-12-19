@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 #
-# Pick one of the repo's worktrees with fzf and open it as a herdr workspace --
-# the herdr twin of tmux's prefix+w "open" (workmux open).
+# Pick one of the repo's worktrees with fzf and open it as a herdr workspace.
 #
 # Bound in config.toml as a popup, so it runs in the focused pane's directory.
 # Works from the repo or any of its worktrees: the list comes from the main

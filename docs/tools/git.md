@@ -14,7 +14,6 @@ home/dot_config/git/
   config                       Main git config: aliases, delta pager, rebase workflow
   ignore                       Global gitignore patterns
   hooks/executable_pre-push    Blocks pushing commits whose subject starts with "fixup!"
-  hooks/workmux-status         Backs the worktree tooling
   templates/                   init.templatedir contents seeded into new repos
 home/dot_config/gh/
   config.yml                   GitHub CLI config and aliases (co, prs, l)
