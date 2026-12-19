@@ -133,7 +133,7 @@ if have asdf; then
     while read -r plugin version _; do
       [ -n "${plugin:-}" ] || continue
       case $plugin in \#*) continue ;; esac
-      if asdf list "$plugin" 2>/dev/null | tr -d ' *' | grep -qxF "$version"; then
+      if grep -qxF "$version" < <(asdf list "$plugin" 2>/dev/null | tr -d ' *'); then
         ok "$plugin $version"
       else
         warn "$plugin $version pinned but not installed -- 'just install-runtimes'"

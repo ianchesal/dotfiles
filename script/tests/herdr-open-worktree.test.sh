@@ -158,7 +158,7 @@ else
 fi
 
 # herdr drops the name when `agent start` times out, though claude keeps starting
-if AGENT_ERROR=timeout run "$repo" closed; then
+if AGENT_ERROR='timeout' run "$repo" closed; then
   check "an agent start timeout is not a failure" "exit 0" "exit 0"
 else
   check "an agent start timeout is not a failure" "exit 0" "nonzero exit: $(cat "$work/err")"

@@ -94,7 +94,7 @@ check "unreachable without --wait: says why" yes "$(grep -q 'not reachable' "$wo
 run SSH_UP_AFTER=3 -- --wait
 check "--wait: exits 0 once the host answers" 0 "$rc"
 check "--wait: polled until up" 3 "$(ssh_count)"
-check "--wait: then creates" yes "$(calls | grep -q '^sync create' && echo yes || echo no)"
+check "--wait: then creates" yes "$(grep -q '^sync create' "$work/calls" && echo yes || echo no)"
 
 run SSH_UP_AFTER=never HANDOFF_SYNC_TIMEOUT=0 -- --wait
 check "--wait timeout: exits 1" 1 "$rc"

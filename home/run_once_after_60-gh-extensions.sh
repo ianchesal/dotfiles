@@ -8,7 +8,7 @@ gh auth status >/dev/null 2>&1 || { echo "gh not authenticated; skipping extensi
 
 installed="$(gh extension list 2>/dev/null || true)"
 for ext in gennaro-tedesco/gh-f dlvhdr/gh-dash github/gh-stack; do
-  if printf '%s' "$installed" | grep -q "${ext#*/}"; then
+  if grep -q "${ext#*/}" <<<"$installed"; then
     echo "gh extension ${ext} already installed"
   else
     echo "Installing gh extension ${ext}"

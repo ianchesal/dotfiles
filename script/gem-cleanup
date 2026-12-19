@@ -53,7 +53,7 @@ locked=$(
   done < <(find "$repo" -name Gemfile.lock -print0 2>/dev/null)
 )
 
-is_locked() { printf '%s\n' "$locked" | grep -qxF "$1"; }
+is_locked() { grep -qxF "$1" <<<"$locked"; }
 
 # Gems where both an installed version AND a default version exist.
 mapfile -t lines < <("$GEM_BIN" list)
