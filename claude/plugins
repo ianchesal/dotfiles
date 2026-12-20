@@ -1,0 +1,12 @@
+# Claude Code plugins wanted on every machine, applied by
+# `just claude::install-plugins` (claude::update runs it, so dfu does too).
+#
+# `claude plugin install` is machine-local: it doesn't follow the Claude account,
+# and chezmoi never updates an existing ~/.claude/settings.json. Plugins added on
+# claude.ai do sync by account, so don't list those here.
+#
+# Format: <plugin>@<marketplace> <marketplace source>
+# Removing a line doesn't uninstall anything: `claude plugin uninstall <plugin>`.
+
+mattpocock-skills@claude-plugins-official anthropics/claude-plugins-official
+impeccable@impeccable pbakaus/impeccable

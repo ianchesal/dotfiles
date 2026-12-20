@@ -34,6 +34,7 @@ hand-maintained config.
 
 - `just claude::install` — run the official installer, unless apt already owns `claude-code`
 - `just claude::update` — fix permissions, then run `claude update`; regenerates zsh completions if the version changed, and seeds them if missing
+- `just claude::install-plugins` — install any missing plugins listed in `claude/plugins`, adding their marketplace first if needed; also run by `claude::update`
 - `just claude::gen-completions` — regenerate `~/.config/zsh/completions/_claude` directly (not chezmoi-managed) from `claude --help`
   (`script/gen-claude-completions.py --if-missing` no-ops when a spec is already there — how `claude::update` seeds a fresh machine)
 

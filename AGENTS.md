@@ -177,6 +177,7 @@ This file provides guidance to AI agents working on this repository.
 - Update Homebrew packages: `just brew::update`
 - Trust the third-party taps declared in `brew/trusted`: `just brew::trust`
 - Install any missing gh CLI extensions: `just git::install-extensions` (also run by `git::update`, so `dfu` covers it; the run-once script skips them when logged out and never retries)
+- Install any missing Claude Code plugins listed in `claude/plugins`: `just claude::install-plugins` (also run by `claude::update`, so `dfu` covers it; work machines included)
 - Update yt-dlp: `just ytdlp::update`
 - Install the gcloud CLI from Google's official archive into `~/google-cloud-sdk` (where the OMZ gcloud plugin finds it; never the brew cask): `just gcloud::install`
 - Remove it, keeping `~/.config/gcloud` logins: `just gcloud::uninstall` (`FORCE=1` skips the prompt)
@@ -744,8 +745,14 @@ This file provides guidance to AI agents working on this repository.
   `script/tests/vln-dispatch-pool.test.sh` (fakes for herdr, `gh` and
   `add-worktree.sh`)
 - There is no `claude/skills/` directory; `claude/` at the repo root holds only
-  `apt-claude.sh` and `herdr-hooks.jq` (the filter behind `just
-  claude::herdr-hooks`)
+  `apt-claude.sh`, `herdr-hooks.jq` (the filter behind `just
+  claude::herdr-hooks`) and `plugins`
+- `claude/plugins` lists the Claude Code plugins every machine should have, as
+  `<plugin>@<marketplace> <marketplace source>`. `claude plugin install` is
+  machine-local, so `just claude::install-plugins` fills in what's missing and
+  `just doctor` reports it. Plugins added on claude.ai sync by account and don't
+  belong in the list. Removing a line uninstalls nothing. Tests:
+  `script/tests/claude-install-plugins.test.sh`
 - `~/src/handoff` (the agent-to-MacBook handoff dir the global `CLAUDE.md`
   describes) is guaranteed by `home/src/private_handoff/.keep`: chezmoi creates
   the dir `0700` on every machine and recreates it if deleted, but never deploys

@@ -32,7 +32,38 @@ permissions:
       printf '\033[32mSet %s permissions to 600\033[0m\n' "$settings"
     fi
 
-# Update claude, regenerating zsh completions when the version moves
+# Install any missing plugins listed in claude/plugins (safe to re-run)
+install-plugins:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v claude >/dev/null || { echo 'claude is not installed' >&2; exit 1; }
+    command -v jq >/dev/null || { echo 'jq is not installed' >&2; exit 1; }
+    # User scope only: a project-scoped install doesn't cover other repos. A
+    # plugin disabled on this machine still counts as installed and stays disabled.
+    installed=$(claude plugin list --json </dev/null | jq -r '.[] | select(.scope == "user") | .id')
+    marketplaces=$(claude plugin marketplace list --json </dev/null | jq -r '.[].name')
+    failed=0
+    # claude gets /dev/null as stdin so it can't eat the rest of the list.
+    while read -r plugin source; do
+      case $plugin in '' | '#'*) continue ;; esac
+      if grep -qxF "$plugin" <<<"$installed"; then
+        echo "claude plugin $plugin already installed"
+        continue
+      fi
+      marketplace=${plugin##*@}
+      if ! grep -qxF "$marketplace" <<<"$marketplaces"; then
+        echo "Adding claude plugin marketplace $source"
+        claude plugin marketplace add "$source" </dev/null \
+          || { echo "Failed to add marketplace $source" >&2; failed=1; continue; }
+        marketplaces+=$'\n'$marketplace
+      fi
+      echo "Installing claude plugin $plugin"
+      claude plugin install --scope user "$plugin" </dev/null \
+        || { echo "Failed to install $plugin" >&2; failed=1; }
+    done <"$REPO/claude/plugins"
+    exit "$failed"
+
+# Update claude, regenerating zsh completions when the version moves and installing missing plugins
 update: permissions
     #!/usr/bin/env bash
     set -euo pipefail
@@ -66,6 +97,9 @@ update: permissions
     # script owns the destination path and no-ops when the spec already exists.
     if command -v claude >/dev/null; then
       "$REPO/script/gen-claude-completions.py" --if-missing
+      # A failed install must not stop the recipes after this one in the fan-out.
+      just --justfile "$REPO/justfile" claude::install-plugins \
+        || printf '\033[33m%s\033[0m\n' 'Some claude plugins failed to install; continuing'
     fi
 
 # Migrate the live settings.json hooks to the herdr pair, showing the diff first

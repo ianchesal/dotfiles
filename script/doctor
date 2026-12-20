@@ -257,6 +257,24 @@ else
   done
 fi
 
+# --- Claude Code plugins ---------------------------------------------------------
+# Installs are machine-local; claude/plugins lists the ones every machine should have.
+section "Claude plugins"
+if ! have claude || ! have jq; then
+  note "claude or jq not on PATH -- skipping plugin check"
+elif ! claude_plugins=$(claude plugin list --json 2>/dev/null </dev/null | jq -r '.[] | select(.scope == "user") | .id'); then
+  warn "'claude plugin list' failed -- could not check plugins"
+else
+  while read -r plugin _; do
+    case $plugin in '' | '#'*) continue ;; esac
+    if grep -qxF "$plugin" <<<"$claude_plugins"; then
+      ok "$plugin"
+    else
+      warn "$plugin not installed -- 'just claude::install-plugins'"
+    fi
+  done <"$repo/claude/plugins"
+fi
+
 # --- SSH via 1Password ----------------------------------------------------------
 # ~/.ssh is chezmoi-managed on personal machines only; a managed config on a work
 # or gcw box means .chezmoiignore did not catch it (flag missing at apply time).
