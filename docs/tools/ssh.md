@@ -55,12 +55,19 @@ own: give its `Host` block `ForwardAgent yes` in
 `home/private_dot_ssh/private_config`, and leave 1Password's SSH agent and CLI
 integration **off** on that box -- their approval prompts would appear on its
 unwatched screen. Signing prompts then appear on the machine you're sitting at.
-`zshrc.d/ssh-agent.zsh` keeps tmux panes working across reconnects by pointing
-`SSH_AUTH_SOCK` at `~/.ssh/agent-forwarded.sock`, which each new SSH login
-repoints at its own forwarded socket. If a short second login leaves that link
-dangling when it exits, the next zsh to start (from `~/.zshenv`, interactive or
-not) or the next prompt in any pane repoints it at the newest live forwarded
-socket. `just ssh::sync` there needs
+
+Every pane uses one fixed path, `~/.ssh/agent-forwarded.sock`, and that link moves
+between clients:
+
+- A new SSH login takes it over, including `herdr --remote`. Newest login wins.
+- When that client disconnects, the next zsh to start or the next prompt in any
+  pane moves it to the newest client still answering.
+- `ssh-agent-here` moves it to the machine you're typing on. Use it after walking
+  back to a client that stayed attached. `ssh-agent-here --list` shows the
+  connected clients (`*` is the one in use), and `ssh-agent-here <address>` picks
+  one by hand.
+
+`just ssh::sync` there needs
 `eval "$(op signin)"` in the session first; without it, it skips.
 
 ## Troubleshooting

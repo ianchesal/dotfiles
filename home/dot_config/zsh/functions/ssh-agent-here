@@ -1,0 +1,117 @@
+#!/bin/zsh
+
+##? ssh-agent-here - use the SSH agent of the machine you're typing on
+##?
+##? For a box reached from several machines at once (herdr --remote from a Mac
+##? and a PC). Repoints ~/.ssh/agent-forwarded.sock, so every pane and agent
+##? follows. A new SSH login does this by itself; run this after walking back to
+##? a machine that stayed attached.
+##?
+##? With no argument it picks the SSH connection that received data last, which
+##? is the one that just carried your Enter key. If that isn't clear-cut it
+##? changes nothing. Name a client address to choose one yourself.
+##?
+##? usage: ssh-agent-here [--list | <client address>]
+
+# Sampled before anything else, while your keypress is still the latest data
+local now
+now=$(ss -tinHO state established 2>/dev/null)
+
+emulate -L zsh
+setopt extended_glob
+
+local link=$HOME/.ssh/agent-forwarded.sock
+local want=${1:-} sock pid child conn line peer ip ms
+local -a f socks ips ages limit
+
+if (( $# > 1 )) || [[ $want == -* && $want != --list ]]; then
+  print -u2 'usage: ssh-agent-here [--list | <client address>]'
+  return 2
+fi
+if (( ! $+commands[ss] )) || [[ ! -d /proc/self ]]; then
+  print -u2 'ssh-agent-here: needs Linux (ss and /proc)'
+  return 1
+fi
+if [[ -f $HOME/.work_machine || -d /etc/workstation-startup.d ]]; then
+  print -u2 'ssh-agent-here: not used on work machines'
+  return 1
+fi
+
+# How long ago each client connection last received data, keyed by ip:port
+local -A age
+for line in ${(f)now}; do
+  f=(${=line})
+  peer=${${f[4]//[\[\]]/}#::ffff:}
+  [[ $line == (#b)*lastrcv:([0-9]##)* ]] && age[$peer]=$match[1]
+done
+
+# sshd names each agent socket after its own pid; its children carry
+# SSH_CONNECTION, which says whose login it is.
+for sock in ${SSH_AGENT_SOCK_ROOT:-/tmp}/ssh-*/agent.*(N=Uom); do
+  pid=${sock##*.}
+  for child in ${(f)"$(pgrep -P $pid 2>/dev/null)"}; do
+    conn=${(M)${(0)"$(cat /proc/$child/environ 2>/dev/null)"}:#SSH_CONNECTION=*}
+    [[ -n $conn ]] || continue
+    f=(${=conn#SSH_CONNECTION=})
+    ip=${f[1]#::ffff:}
+    ms=${age[$ip:$f[2]]:-}
+    [[ -n $ms ]] || break
+    socks+=($sock) ips+=($ip) ages+=($ms)
+    break
+  done
+done
+
+local i best=0 second=0
+for (( i = 1; i <= $#socks; i++ )); do
+  if (( ! best || ages[i] < ages[best] )); then
+    second=$best best=$i
+  elif (( ! second || ages[i] < ages[second] )); then
+    second=$i
+  fi
+done
+
+_ssh_agent_here_list() {
+  local n mark
+  for (( n = 1; n <= $#socks; n++ )); do
+    mark=' '
+    [[ $link -ef $socks[n] ]] && mark='*'
+    print -r -- "$mark $ips[n]  (last data ${ages[n]}ms ago)"
+  done
+}
+
+{
+  if (( ! $#socks )); then
+    print -u2 'ssh-agent-here: no SSH login here is forwarding an agent'
+    return 1
+  fi
+
+  if [[ $want == --list ]]; then
+    _ssh_agent_here_list
+    return 0
+  elif [[ -n $want ]]; then
+    best=${ips[(Ie)$want]}
+    if (( ! best )); then
+      print -u2 "ssh-agent-here: no forwarded agent from $want; connected clients:"
+      _ssh_agent_here_list >&2
+      return 1
+    fi
+  elif (( ages[best] > 1000 || (second && ages[second] - ages[best] < 250) )); then
+    print -u2 "ssh-agent-here: can't tell which machine you're on. Run it again, or name one:"
+    _ssh_agent_here_list >&2
+    return 1
+  fi
+
+  # A sleeping client's socket accepts connections and never answers
+  (( $+commands[timeout] )) && limit=(timeout 5)
+  SSH_AUTH_SOCK=$socks[best] $limit ssh-add -l >/dev/null 2>&1
+  if (( $? > 1 )); then
+    print -u2 "ssh-agent-here: the agent on $ips[best] isn't answering; nothing changed"
+    return 1
+  fi
+
+  ln -sfn $socks[best] $link || return 1
+  export SSH_AUTH_SOCK=$link
+  print -r -- "SSH agent: now using $ips[best]"
+} always {
+  unfunction _ssh_agent_here_list
+}

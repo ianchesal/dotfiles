@@ -86,29 +86,51 @@ if [[ -n "$WSL_DISTRO_NAME" || -n "$WSL_INTEROP" ]]; then
   }
 fi
 
-# Forwarded SSH agent: repair a dangling ~/.ssh/agent-forwarded.sock.
+# Forwarded SSH agent: keep ~/.ssh/agent-forwarded.sock on the client in use.
 #
-# zshrc.d/ssh-agent.zsh points SSH_AUTH_SOCK at that fixed link and repoints it
-# on each SSH login, so a short-lived second login leaves it dangling when it
-# exits. Interactive panes repair it from a precmd hook, but non-interactive
-# shells (agents, scripts, `zsh -c` from tmux) never draw a prompt and would
-# stay broken until someone pressed Enter somewhere. Every zsh reads this file,
-# so heal here as well; ssh-agent.zsh registers the same function as its hook.
+# Shells point SSH_AUTH_SOCK at that fixed link (zshrc.d/ssh-agent.zsh), so
+# moving the link moves every pane at once. Two things move it from here, since
+# every zsh reads this file, including the non-interactive ones that
+# `herdr --remote`, agents and scripts start:
 #
-# Costs one stat in the common case. Self-guarded: does nothing unless
-# SSH_AUTH_SOCK is the fixed link, and never on work or gcw boxes, which keep
-# their own ~/.ssh (the flag file and marker dir are tested directly).
+#   claim  a new SSH login carrying an agent takes the link over
+#   heal   a link whose client has gone moves to the newest live login
+#
+# `ssh-agent-here` moves it by hand. Neither function does anything on work or
+# gcw boxes, which keep their own ~/.ssh (the flag file and marker dir are
+# tested directly). SSH_AGENT_SOCK_ROOT is a test seam.
+
+# Only the shell sshd itself started may claim. sshd names the socket after its
+# own pid, so that shell is the one whose parent is agent.<pid>. Panes, popups
+# and nested shells merely inherit a socket, often from whichever client started
+# the herdr server, and must not drag the link back to it.
+_ssh_agent_claim() {
+  emulate -L zsh
+  [[ -n "${SSH_CONNECTION:-}" && "${SSH_AUTH_SOCK:-}" == "${SSH_AGENT_SOCK_ROOT:-/tmp}"/ssh-*/agent.$PPID ]] || return 0
+  [[ -S "$SSH_AUTH_SOCK" && -d "$HOME/.ssh" ]] || return 0
+  [[ -f "$HOME/.work_machine" || -d /etc/workstation-startup.d ]] && return 0
+  ln -sfn "$SSH_AUTH_SOCK" "$HOME/.ssh/agent-forwarded.sock" 2>/dev/null
+  return 0
+}
+_ssh_agent_claim
+
+# Costs one stat in the common case; also registered as a precmd hook by
+# ssh-agent.zsh. Does nothing unless SSH_AUTH_SOCK is the fixed link.
 _ssh_agent_heal() {
   emulate -L zsh
   [[ "${SSH_AUTH_SOCK:-}" == "$HOME/.ssh/agent-forwarded.sock" ]] || return 0
   [[ -S "$SSH_AUTH_SOCK" ]] && return 0
   [[ -f "$HOME/.work_machine" || -d /etc/workstation-startup.d ]] && return 0
-  local sock
+  local sock rc
+  local -a limit
+  # A sleeping client's socket accepts connections and never answers.
+  (( $+commands[timeout] )) && limit=(timeout 2)
   # sshd's per-login sockets: owned by us (U), sockets only (=), newest first (om)
-  for sock in /tmp/ssh-*/agent.*(N=Uom); do
-    # exit 2 means nothing is listening; 0 or 1 is a live agent
-    SSH_AUTH_SOCK="$sock" ssh-add -l >/dev/null 2>&1
-    (( $? != 2 )) || continue
+  for sock in "${SSH_AGENT_SOCK_ROOT:-/tmp}"/ssh-*/agent.*(N=Uom); do
+    # 0 or 1 is a live agent; 2 means nothing is listening, 124 a timeout
+    SSH_AUTH_SOCK="$sock" $limit ssh-add -l >/dev/null 2>&1
+    rc=$?
+    (( rc < 2 )) || continue
     ln -sfn "$sock" "$SSH_AUTH_SOCK" 2>/dev/null
     return 0
   done

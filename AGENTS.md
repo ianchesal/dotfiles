@@ -585,15 +585,17 @@ This file provides guidance to AI agents working on this repository.
   their `Host` block sets `ForwardAgent yes` (per host, never `Host *` -- root
   on the far end can use a forwarded agent while you're connected), and they
   leave 1Password's own SSH agent **off**, since its approval prompt would land
-  on a screen nobody watches. `zshrc.d/ssh-agent.zsh` repoints
-  `~/.ssh/agent-forwarded.sock` at each login's forwarded socket and exports
-  that fixed path, so panes in a long-lived tmux session follow reconnects.
-  Last login wins, so a short second login that exits leaves the link
-  dangling; `_ssh_agent_heal` repoints it at the newest live
-  `/tmp/ssh-*/agent.*` socket. It is defined and run in `~/.zshenv`, so every
-  zsh heals on start -- including non-interactive ones (agents, `zsh -c`) that
-  never draw a prompt -- and `ssh-agent.zsh` also registers it as a precmd hook
-  so long-lived panes heal at their next prompt
+  on a screen nobody watches. Panes all use the fixed path
+  `~/.ssh/agent-forwarded.sock` (`zshrc.d/ssh-agent.zsh` exports it but never
+  repoints a live link). Three things move the link: `_ssh_agent_claim` in
+  `~/.zshenv`, when sshd itself started the shell (`$PPID` is the pid in the
+  socket name), so a `herdr --remote` login takes over though it never reads
+  `.zshrc`; `_ssh_agent_heal`, there and as a precmd hook, when the linked
+  client has gone; and the `ssh-agent-here` function, by hand, which picks the
+  connection that just carried the Enter key (`ss` `lastrcv`). **Never point
+  the link at herdr's own `herdr.sock.agent`**: herdr keeps that on the first
+  client for as long as it stays attached. Tests:
+  `script/tests/ssh-agent-follow.test.sh`
 - `known_hosts` and `authorized_keys` are machine-local; `private_dot_ssh` has no
   `exact_` prefix, so chezmoi leaves them and `config.d/` alone
 - Two global skills drive the add-a-key / add-a-host flows end to end:
