@@ -381,7 +381,9 @@ This file provides guidance to AI agents working on this repository.
     title to the task name, labels `State: blocked` on the done/idle states
     (`pane report-metadata --source claude-status`), and fires a herdr
     notification when the block is a `~/src/handoff` script. It can't see shell
-    redirects, so the policy tells claude to use Write/Edit for STATUS.md
+    redirects, so the policy tells claude to use Write/Edit for STATUS.md.
+    pi's `herdr-status` extension runs the same script with
+    `HERDR_STATUS_AGENT=pi` (`--source pi-status`)
   - herdr's own skill (`herdr --skill`) installed to `~/.claude/skills/herdr`
     by `just herdr::skill` (in the `update` fan-out). Generated per herdr
     version and untracked, like the `_claude` completion spec
@@ -855,7 +857,8 @@ This file provides guidance to AI agents working on this repository.
 ## Pi Configuration
 
 - `pi` is `@earendil-works/pi-coding-agent`, a Node CLI coding agent. Recipes in
-  `just/pi.just`; the one-shot cleanup is `script/pi-purge-legacy`
+  `just/pi.just`; the one-shot cleanup is `script/pi-purge-legacy`. The
+  user-facing setup and overview is `docs/tools/pi.md`
 - **Installed and updated by pi's own installer** since October 2026 (`curl
   -fsSL https://pi.dev/install.sh | sh`, which `just pi::install` wraps). It is
   a managed install: `~/.pi/agent/install/releases/<version>` with every
@@ -991,7 +994,7 @@ This file provides guidance to AI agents working on this repository.
   skill into `.claude/skills/` (`bumping-pi-pins`, `managing-nvim-plugins`),
   so `morning-feedback` stays Claude-only. pi follows per-skill and
   whole-directory symlinks alike
-- **Two extensions of our own** deploy to `~/.pi/agent/extensions/`:
+- **Three extensions of our own** deploy to `~/.pi/agent/extensions/`:
   - `herdr-subagent` registers a `subagent` tool (the name superpowers'
     subagent workflows look for). In herdr each task becomes a pi in a pane
     beside the caller (first to the right, the rest stacked under it), started
@@ -1003,18 +1006,22 @@ This file provides guidance to AI agents working on this repository.
     that finishes inside herdr's five-second activity window comes back
     `agent_prompt_stalled`, which is read as settled, not failed. Logic in
     `core.ts` (no pi imports, erasable TypeScript only); tests:
-    `script/tests/pi-herdr-subagent.test.sh`, node's test runner against a
+    `script/tests/pi-extensions.test.sh`, node's test runner against a
     fake herdr and pi, skipped on a node without type stripping
   - `herdr-context` adds the pane IDs and `~/.pi/agent/herdr-context.md` (the
     shared policy, pi's render) as a `herdr_context` system-prompt section
     inside herdr, and registers nothing outside it. A section rather than a
     replaced prompt, so pi's prompt cache holds
+  - `herdr-status` gives pi Claude's STATUS.md sidebar: after a successful
+    `write`/`edit` of a `STATUS.md` it runs the deployed
+    `~/.claude/hooks/herdr-status.sh` with the same JSON on stdin and
+    `HERDR_STATUS_AGENT=pi`, so the hook stays the one implementation.
+    Inside herdr only
 - `herdr integration install pi` (herdr's state-reporting extension,
   `~/.pi/agent/extensions/herdr-agent-state.ts`) is machine-local and run by
-  hand per machine, like claude's; `just doctor` warns when it is missing.
+  hand per machine, like claude's; `just doctor` warns when it is missing,
+  and when a skill `pi/settings.json` shares from `~/.claude/skills` is absent.
   The subagent tool's waits depend on herdr seeing pi's working/idle state
-- pi has no STATUS.md sidebar hook yet (Claude's `herdr-status.sh` is a
-  PostToolUse hook pi cannot run)
 - Global instructions: `~/.pi/agent/AGENTS.md`, rendered from the same template
   as `~/.claude/CLAUDE.md` (see Claude Configuration)
 

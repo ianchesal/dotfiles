@@ -1,6 +1,6 @@
-// Tests for the herdr-subagent pi extension's core, driven by node's test
+// Tests for our pi extensions (herdr-subagent core, herdr-status), driven by node's test
 // runner against a fake herdr and a fake pi (both shell scripts written here).
-// Run through script/tests/pi-herdr-subagent.test.sh, which checks that node can
+// Run through script/tests/pi-extensions.test.sh, which checks that node can
 // strip TypeScript types first.
 
 import { execFile } from "node:child_process";
@@ -181,4 +181,53 @@ test("outside herdr, background is refused", async () => {
   const [r] = await runSubagents([{ task: "x" }], { ...base, env: {}, background: true });
   assert.equal(r.status, "failed");
   assert.match(r.report, /need herdr/);
+});
+
+// herdr-status: a fake pi collects the extension's handlers; a stand-in hook
+// records what the extension feeds it.
+import herdrStatus, { statusFile } from "../../home/dot_pi/agent/extensions/herdr-status/index.ts";
+
+test("statusFile: only write/edit of a STATUS.md, resolved against cwd", () => {
+  assert.equal(statusFile("write", { path: "STATUS.md" }, "/repo"), "/repo/STATUS.md");
+  assert.equal(statusFile("edit", { path: "/abs/STATUS.md" }, "/repo"), "/abs/STATUS.md");
+  assert.equal(statusFile("write", { path: "README.md" }, "/repo"), undefined);
+  assert.equal(statusFile("bash", { path: "STATUS.md" }, "/repo"), undefined);
+  assert.equal(statusFile("write", {}, "/repo"), undefined);
+});
+
+function loadStatus(env: Record<string, string | undefined>) {
+  const handlers: Record<string, (event: unknown, ctx: unknown) => Promise<void>> = {};
+  const saved = { ...process.env };
+  Object.assign(process.env, env);
+  for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
+  try {
+    herdrStatus({ on: (name: string, fn: (e: unknown, c: unknown) => Promise<void>) => (handlers[name] = fn) } as never);
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k];
+    Object.assign(process.env, saved);
+  }
+  return handlers;
+}
+
+const statusHook = join(work, "status-hook.sh");
+const statusLog = join(work, "status-hook.log");
+writeFileSync(statusHook, `#!/usr/bin/env bash\n{ cat; echo " agent=$HERDR_STATUS_AGENT"; } >>"${statusLog}"\n`);
+chmodSync(statusHook, 0o755);
+
+test("herdr-status: outside herdr it registers nothing", () => {
+  assert.deepEqual(Object.keys(loadStatus({ HERDR_ENV: undefined, HERDR_PANE_ID: undefined })), []);
+});
+
+test("herdr-status: a STATUS.md write runs the hook as pi; other tools and errors don't", async () => {
+  writeFileSync(statusLog, "");
+  const h = loadStatus({ HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1", HERDR_STATUS_HOOK: statusHook });
+  await h.tool_result({ toolName: "write", input: { path: "STATUS.md" }, isError: false }, { cwd: "/repo" });
+  await h.tool_result({ toolName: "write", input: { path: "notes.md" }, isError: false }, { cwd: "/repo" });
+  await h.tool_result({ toolName: "edit", input: { path: "STATUS.md" }, isError: true }, { cwd: "/repo" });
+  assert.equal(readFileSync(statusLog, "utf8"), '{"tool_input":{"file_path":"/repo/STATUS.md"}} agent=pi\n');
+});
+
+test("herdr-status: a missing hook is not an error", async () => {
+  const h = loadStatus({ HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1", HERDR_STATUS_HOOK: join(work, "nope.sh") });
+  await h.tool_result({ toolName: "write", input: { path: "STATUS.md" }, isError: false }, { cwd: "/repo" });
 });

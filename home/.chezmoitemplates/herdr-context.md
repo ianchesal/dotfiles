@@ -42,15 +42,20 @@ background job.
 - When the task is finished, close the panes you created, except ones running
   something Ian is still using (such as a dev server), and say which you left open.
 
-{{ if eq .agent "claude" -}}
 ## STATUS.md shows in the sidebar
 
 A hook copies STATUS.md into herdr's sidebar: the task name becomes this pane's
+{{ if eq .agent "claude" -}}
 title, and `State: blocked` shows as a label. When you stop on a MacBook handoff,
 it also sends Ian a herdr notification. The hook only sees writes made with the
 Write and Edit tools, so always update STATUS.md with those, never with a shell
 redirect or heredoc.
-
+{{ else -}}
+title, and `State: blocked` shows as a label. The hook only sees writes made
+with the write and edit tools, so always update STATUS.md with those, never with
+a shell redirect or heredoc.
+{{ end }}
+{{ if eq .agent "claude" -}}
 ## Sibling agents instead of in-process subagents
 
 When Ian asks you to delegate (a review, a second opinion, work in parallel),

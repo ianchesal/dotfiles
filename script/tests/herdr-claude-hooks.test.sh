@@ -82,6 +82,14 @@ check 'working: sets title, clears labels' \
   'pane|report-metadata|w3:p1|--source|claude-status|--agent|claude|--title|fix dns|--clear-state-labels' \
   "$(cat "$work/calls")"
 
+HERDR_STATUS_AGENT=pi hook "$work/STATUS.md"
+check 'pi (HERDR_STATUS_AGENT=pi): reports as pi' \
+  'pane|report-metadata|w3:p1|--source|pi-status|--agent|pi|--title|fix dns|--clear-state-labels' \
+  "$(cat "$work/calls")"
+
+HERDR_STATUS_AGENT=nonsense hook "$work/STATUS.md"
+check 'an unknown HERDR_STATUS_AGENT reports nothing' '' "$(cat "$work/calls")"
+
 hook "$work/README.md"
 check 'other files are ignored' '' "$(cat "$work/calls")"
 

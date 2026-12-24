@@ -1,7 +1,7 @@
 // herdr-subagent: a `subagent` tool for pi whose sub-agents are pi sessions in
 // herdr panes, so Ian can watch them work and talk to them. superpowers'
 // subagent-driven-development and dispatching-parallel-agents look for a tool
-// with this name. The logic is in core.ts (tests: script/tests/pi-herdr-subagent.test.sh).
+// with this name. The logic is in core.ts (tests: script/tests/pi-extensions.test.sh).
 //
 // Deployed by chezmoi from Ian's dotfiles (home/dot_pi/agent/extensions/herdr-subagent);
 // edit it there, not here.
