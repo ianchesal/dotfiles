@@ -39,6 +39,10 @@ tab_bar_right = [
   { type = "hostname" },
 ]
 tab_bar_right_separator = " · "
+# "auto" draws herdr's own block cursor on WSL/Windows (dodging ConPTY flicker),
+# which ignores DECSCUSR, so nvim's insert-mode bar never shows. "native" hands
+# the cursor to the outer terminal -- what "auto" already does on macOS/Linux.
+host_cursor = "native"
 
 [ui.sound]
 # No chime when a background agent finishes or wants input. The agents wait;
