@@ -1,0 +1,10 @@
+{
+  "defaultProvider": "openrouter",
+  "defaultModel": "~google/gemini-neon-latest",
+  "enabledModels": [
+    "openrouter/~google/gemini-neon-latest",
+    "openrouter/~anthropic/claude-sonnet-latest",
+    "openrouter/~openai/gpt-sol-latest",
+    "openrouter/~moonshotai/kimi-latest"
+  ]
+}

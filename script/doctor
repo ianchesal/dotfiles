@@ -180,11 +180,18 @@ fi
 # and a missing pi-node link, which leaves pi on whatever node asdf picks per
 # directory -- "No version is set for command node" in any repo whose pinned
 # node isn't installed.
+#
+# pi is for personal machines only (just/pi.just), so a work machine or the cloud
+# workstation skips the section.
 section "pi"
 pi_launcher=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/bin/pi
+pi_auth=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/auth.json
+pi_secrets=$HOME/.secrets
 pi_node_link=${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current
 pi_old_wrapper=$HOME/.local/bin/pi
-if [ ! -x "$pi_launcher" ]; then
+if [ -f "$HOME/.work_machine" ] || [ -d /etc/workstation-startup.d ]; then
+  note "skipped -- pi is for personal machines only"
+elif [ ! -x "$pi_launcher" ]; then
   if [ -f "$pi_old_wrapper" ] && [ ! -L "$pi_old_wrapper" ]; then
     warn "pi is on the old npm-prefix layout and no longer updates -- 'just pi::install'"
   else
@@ -204,6 +211,20 @@ else
     ok "pi runs on node $("$pi_node_link/bin/node" --version) ($(readlink "$pi_node_link" || echo "$pi_node_link"))"
   else
     warn "pi's node is not pinned, so asdf picks it per directory -- 'just pi::link-node'"
+  fi
+  # The key comes from OPENROUTER_API_KEY in ~/.secrets. Presence only, never the
+  # value. A stored openrouter entry in auth.json would win over the variable, so
+  # it is flagged too (names only: auth.json can hold OAuth tokens).
+  # Without `export` the shell keeps the variable to itself and pi never sees it.
+  if grep -qE '^[[:space:]]*export[[:space:]]+OPENROUTER_API_KEY=' "$pi_secrets" 2>/dev/null; then
+    ok "OPENROUTER_API_KEY is exported from ~/.secrets"
+  elif grep -qE '^[[:space:]]*OPENROUTER_API_KEY=' "$pi_secrets" 2>/dev/null; then
+    warn "OPENROUTER_API_KEY is in ~/.secrets but not exported, so pi can't see it -- prefix the line with 'export'"
+  else
+    warn "OPENROUTER_API_KEY not found in ~/.secrets -- pi has no OpenRouter key"
+  fi
+  if jq -e 'has("openrouter")' "$pi_auth" >/dev/null 2>&1; then
+    warn "auth.json has an openrouter entry, which overrides OPENROUTER_API_KEY -- /logout openrouter in pi"
   fi
   legacy=0
   for candidate in "$HOME"/.asdf/installs/nodejs/*/lib/node_modules/@earendil-works \

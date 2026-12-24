@@ -1,7 +1,8 @@
 {{- /*
   Work machines and the cloud workstation keep their own ~/.ssh and ~/.aws: the
   skeleton ssh config, keys, 1Password socket link and the 1Password-backed AWS
-  credential_process config are for personal machines only. This
+  credential_process config are for personal machines only. So is pi (~/.pi):
+  its OpenRouter key comes from the personal 1Password vault. This
   is a deliberate exception to "every config deploys everywhere" (see AGENTS.md). destDir, not
   homeDir, so a scratch --destination can exercise both branches.
 */ -}}
@@ -12,6 +13,8 @@
 .1password/**
 .aws
 .aws/**
+.pi
+.pi/**
 {{- end }}
 {{- /*
   ~/.1password/agent.sock is a symlink only on macOS (work/gcw boxes never get

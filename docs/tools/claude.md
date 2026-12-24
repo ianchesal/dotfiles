@@ -11,7 +11,7 @@ not Homebrew.
 ## Layout
 
 ```
-CLAUDE.md                     Global memory file (persistent context/preferences across sessions)
+CLAUDE.md.tmpl                Global memory file; renders ../.chezmoitemplates/agent-instructions.md (shared with pi)
 create_private_settings.json  Seeds ~/.claude/settings.json once, then never touches it again
 keybindings.json              Custom key bindings
 executable_statusline-command.sh  Script that renders the custom status line

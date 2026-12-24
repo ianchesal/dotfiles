@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# chezmoi modify_ script for ~/.pi/agent/settings.json: merges the keys the repo
+# owns (pi/settings.json at the repo root) into the live file and keeps every key
+# pi wrote itself. The logic lives in script/pi-config; see its header.
+set -euo pipefail
+exec {{ joinPath .chezmoi.workingTree "script/pi-config" | quote }} settings {{ joinPath .chezmoi.workingTree "pi/settings.json" | quote }}

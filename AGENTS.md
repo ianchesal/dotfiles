@@ -13,12 +13,12 @@ This file provides guidance to AI agents working on this repository.
   copied into place, not symlinked
 - `.chezmoiroot` contains `home`, so the chezmoi source state lives in `home/`
   and **everything else at the repo root is invisible to chezmoi**: `asdf/`,
-  `bootstrap/`, `brew/`, `claude/`, `debian/`, `docs/`, `just/`, `nvim/`,
+  `bootstrap/`, `brew/`, `claude/`, `debian/`, `docs/`, `just/`, `nvim/`, `pi/`,
   `script/`, `slack/`, `terminal/`, `winterm/`, plus `justfile`, `README.md`,
   `TODO.md`, and the `.claude/`, `.devcontainer/` and `.github/` dirs
 - Four chezmoi control files: `.chezmoiroot` at the repo root;
   `home/.chezmoiremove`, which lists paths chezmoi should delete from a machine
-  on the next apply; `home/.chezmoiignore`, a template that skips `~/.ssh` and `~/.aws` on
+  on the next apply; `home/.chezmoiignore`, a template that skips `~/.ssh`, `~/.aws` and `~/.pi` on
   work machines (`~/.work_machine`) and the cloud workstation
   (`/etc/workstation-startup.d`), and skips `~/.1password` everywhere but macOS;
   and `home/.chezmoi.toml.tmpl`, which `chezmoi init` renders
@@ -40,9 +40,15 @@ This file provides guidance to AI agents working on this repository.
   `private_dot_1password`, `private_dot_aws/private_config.tmpl`, plus
   `create_private_settings.json`) — it applies
   per entry, so a file inside a `private_` dir still needs its own prefix,
+  `modify_` (one entry, `dot_pi/agent/modify_settings.json.tmpl`: a script fed
+  the live file on stdin whose stdout becomes the new file, for a file the app
+  rewrites itself -- see Pi Configuration),
   `run_once_before_*` (one entry, the Brewfile bootstrap) and `run_once_after_*`
   (four entries, setup scripts). Ordering matters: `before` runs ahead of any
   config being written, `after` once everything has landed
+- `home/.chezmoitemplates/` holds templates shared between targets, pulled in
+  with `{{ template "<name>" <data> }}`. One so far: `agent-instructions.md`,
+  rendered into both `~/.claude/CLAUDE.md` and `~/.pi/agent/AGENTS.md`
 - **In templates the repo root is `.chezmoi.workingTree`**, never
   `.chezmoi.sourceDir` (which resolves to `<repo>/home`)
 - **`nvim/` is deliberately NOT in the source state.** It stays at the repo root
@@ -52,8 +58,8 @@ This file provides guidance to AI agents working on this repository.
   status`/`diff`/`verify` — that is intended
 - Every config deploys on every platform. No OS gating: a kitty config on Linux
   is inert and not worth a template guard. The exceptions are `~/.ssh` (and
-  the macOS-only `~/.1password` symlink) and `~/.aws`, gated in
-  `home/.chezmoiignore` — see SSH Configuration and AWS Configuration
+  the macOS-only `~/.1password` symlink), `~/.aws` and `~/.pi`, gated in
+  `home/.chezmoiignore` — see SSH, AWS and Pi Configuration
 - `~/.work_machine` stays a **runtime** check
   (`home/dot_config/gh-dash/executable_gh-dash.sh` reads the file itself) so
   tmux popups and cron agree with interactive shells. Both `config.yml` and
@@ -188,7 +194,7 @@ This file provides guidance to AI agents working on this repository.
 - Install the `xterm-kitty` terminfo on a remote Linux box so kitty clients get a working TERM (no-op if present; `FORCE=1` reinstalls): `just kitty::terminfo`
 - Move a live `~/.claude/settings.json` off the workmux hooks and onto the herdr pair, showing the diff and asking first: `just claude::herdr-hooks` (`FORCE=1` skips the prompt)
 - Install or refresh herdr's agent skill for Claude Code (`~/.claude/skills/herdr`, regenerated from `herdr --skill`): `just herdr::skill` (also runs in the `update` fan-out)
-- Install pi with pi.dev's installer (on demand, never automatic): `just pi::install`
+- Install pi with pi.dev's installer (on demand, never automatic, personal machines only): `just pi::install`
 - Update pi and its extensions: `just pi::update` (also runs in the `update` fan-out, so `dfu` covers it)
 - Pin pi to Homebrew's node: `just pi::link-node` (also run by `pi::install` and `pi::update`)
 - Pull `~/.ssh/config.d` host blocks from 1Password: `just ssh::sync` (also runs in the `update` fan-out)
@@ -677,8 +683,16 @@ This file provides guidance to AI agents working on this repository.
 - Source state is `home/dot_claude/`, deployed to `~/.claude` — **not** under
   `.config/`. Claude Code does not honour XDG for its own directory, so this one
   config deliberately breaks the XDG pattern the rest of the repo follows
-- Global memory file is `home/dot_claude/CLAUDE.md`, deployed to
-  `~/.claude/CLAUDE.md`, for persistent context across Claude Code sessions
+- Global memory file is `~/.claude/CLAUDE.md`, for persistent context across
+  Claude Code sessions. Its source is `home/.chezmoitemplates/agent-instructions.md`,
+  which `home/dot_claude/CLAUDE.md.tmpl` renders with `agent` = `claude`; pi's
+  `~/.pi/agent/AGENTS.md` renders the same file with `agent` = `pi`. Sections only
+  one agent can act on (the MacBook handoff, PRs you open / `watch-pr`, the
+  Datadog example) sit behind `{{ if eq .agent "claude" -}}`. **Edit the shared
+  template**, never the deployed files, and since `CLAUDE.md` is now a template,
+  `chezmoi re-add` cannot capture a live edit to it. After an edit, `chezmoi
+  --source "$(git rev-parse --show-toplevel)" cat ~/.claude/CLAUDE.md` shows the
+  result; a `-}}` trims *all* whitespace after it, blank lines included
 - Memory file maintains important context, preferences, and recurring tasks
 - Structure memory file with clear section headers and descriptive content
 - Memory file content should be concise and focused on high-value information
@@ -891,6 +905,34 @@ This file provides guidance to AI agents working on this repository.
   chunks and native addons are not, so the session breaks minutes later on
   whatever it reaches for next. A managed pi looks the same by name, so quit pax
   sessions first. `FORCE=1` overrides, loudly
+
+- **Personal machines only.** pi runs on a personal OpenRouter key, so
+  `home/.chezmoiignore` keeps `~/.pi` off work machines and the cloud
+  workstation, `pi::install` refuses there (`_personal`), `pi::update` no-ops
+  and `just doctor` skips the section
+- **The OpenRouter key is `OPENROUTER_API_KEY`, exported from `~/.secrets`** (the
+  machine-local, 0600 file `.zshrc` sources last), copied there by hand from the
+  1Password item. It was a `!op read` command in `auth.json` first, and that was
+  dropped in December 2026: `op` needs a signed-in session, which on Linux/WSL
+  lives in one shell's environment and lapses after 30 idle minutes, and herdr
+  panes inherit the server's frozen environment so they never see it. pi reads
+  the variable at startup, so a running session keeps working for hours. pi
+  prefers a stored `auth.json` credential over the variable, so **never `/login
+  openrouter`** on these machines; `just doctor` warns if `auth.json` grows an
+  `openrouter` entry, and also if `~/.secrets` lacks the variable (it checks
+  presence, never prints the value)
+- **Settings: the repo owns some keys, pi owns the file.** pi rewrites
+  `~/.pi/agent/settings.json` itself (`pi install`, `/settings`), so it is not in
+  the source state whole. `pi/settings.json` holds the keys the repo owns --
+  `defaultProvider`, `defaultModel`, `enabledModels` (the `Ctrl+P` cycle) -- and
+  `modify_settings.json.tmpl` runs `script/pi-config settings` on every apply:
+  those keys replace the live ones, every other key is left as pi wrote it, and
+  an unchanged file is echoed byte for byte so `chezmoi diff` stays quiet. A
+  change made to an owned key inside pi (`/settings`, `/scoped-models`) is
+  reverted on the next apply; change it here. Tests:
+  `script/tests/pi-config.test.sh`
+- Global instructions: `~/.pi/agent/AGENTS.md`, rendered from the same template
+  as `~/.claude/CLAUDE.md` (see Claude Configuration)
 
 ## Rust Configuration
 

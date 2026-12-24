@@ -1,3 +1,9 @@
+{{- /*
+  Global instructions shared by Claude Code (~/.claude/CLAUDE.md) and pi
+  (~/.pi/agent/AGENTS.md). The caller passes (dict "agent" "claude"|"pi"); sections
+  only one agent can act on sit behind `if eq .agent ...`. Edit here, not in the
+  deployed files: chezmoi overwrites both on the next apply.
+*/ -}}
 # Workflow Management
 
 ## Communication Style
@@ -31,6 +37,7 @@ STATUS.md is globally gitignored; never commit it or force-add it. Format:
 **Gotchas:** anything I'd need to know to pick this up cold
 ```
 
+{{ if eq .agent "claude" -}}
 ## Handing off tasks to me
 Use this when a step needs access only my work MacBook has: gcloud commands
 that need elevated permissions not available from my workstation, browser-based
@@ -75,6 +82,7 @@ To hand off:
 - Watch until it's merged or closed. Disagreements with human reviewers, questions aimed at me, design or scope
   changes, merge conflicts and checks that keep failing come to me before anything is posted or pushed
 
+{{ end -}}
 # Technical Preferences
 
 ## Security & Safety
@@ -100,12 +108,13 @@ To hand off:
   or misconfigured, confirm the claim directly against the source of truth. A summary field, a search result or an
   inference from a proxy value is not proof. People act on these posts, and a false finding sends them investigating
   things that are fine. If you can't verify a claim, label it unverified in the post itself
+{{ if eq .agent "claude" -}}
 - Datadog example (INC-1861, 2026-11-30): the monitor search returns `muted_until_ts` when *any* group is under a
   downtime, not only when the whole monitor is muted. Reporting nine monitors as "fully muted" from that field was
   wrong; only one was. Check real scopes with `v1 MonitorsApi.getMonitor({monitorId, withDowntimes: true})` →
   `matchingDowntimes[].scope` before calling a monitor muted. Likewise check a dashboard widget's aggregation
   (`sum:` vs `max:`) and look for duplicate series before trusting its number
-
+{{ end }}
 ## Editing Notes & Documents
 - When the user provides a name, company, or proper noun, verify spelling against existing context (prior notes, calendar entries) before propagating it across a document
 
