@@ -229,6 +229,16 @@ else
   else
     warn "pi's vendored skills drifted ($(grep -vE '^ok ' <<<"$vendor_drift" | tr -s ' ' | paste -sd ';' -)) -- 'just pi::vendor'"
   fi
+  # herdr reads a pi's working/idle state through its own extension, which the
+  # herdr-subagent tool waits on. Machine-local, installed by hand like claude's.
+  if command -v herdr >/dev/null 2>&1; then
+    pi_integration=$(herdr integration status 2>/dev/null | sed -n 's/^pi: \([^(]*\).*/\1/p' | sed 's/ *$//')
+    case $pi_integration in
+      current*) ok "herdr pi integration ($pi_integration)" ;;
+      'not installed' | '') warn "herdr pi integration not installed -- run 'herdr integration install pi' by hand" ;;
+      *) warn "herdr pi integration is $pi_integration -- rerun 'herdr integration install pi' by hand" ;;
+    esac
+  fi
   if jq -e 'has("openrouter")' "$pi_auth" >/dev/null 2>&1; then
     warn "auth.json has an openrouter entry, which overrides OPENROUTER_API_KEY -- /logout openrouter in pi"
   fi

@@ -16,6 +16,14 @@ status=$hooks/executable_herdr-status.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# The hook prints the herdr-context.md beside it. In the source tree that file
+# is a chezmoi template shared with pi, so run a copy of the hook next to a
+# stand-in policy instead of rendering one.
+mkdir -p "$work/hooks"
+cp "$context" "$work/hooks/herdr-context.sh"
+printf '# Running inside herdr\n\npolicy body\n' >"$work/hooks/herdr-context.md"
+context=$work/hooks/herdr-context.sh
+
 failures=0
 check() {
   local label=$1 expected=$2 actual=$3

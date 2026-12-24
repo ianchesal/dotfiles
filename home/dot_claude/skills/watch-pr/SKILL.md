@@ -9,8 +9,10 @@ Stay with the PR until it is merged or closed. Fix CI failures and review
 findings as they land, so Ian comes back to a green PR with every thread
 answered, not a list of chores.
 
-If `/ship` or `/steward` is already watching this PR in the session, it owns
-the PR: don't start a second watch.
+If `/ship` or `/steward` (Claude Code) is already watching this PR in the
+session, it owns the PR: don't start a second watch.
+
+This skill runs in Claude Code and in pi. Where they differ, the step says so.
 
 ## What you may do
 
@@ -36,6 +38,9 @@ Ask Ian first, and keep the waiter armed while he answers, when:
   third guess.
 - Someone else pushed to the branch and you have local commits that aren't on it.
 - A fix needs access you don't have.
+
+A pi watcher can't keep the waiter armed while it waits for Ian: it asks in
+its own pane, and re-arms with the last `since` as soon as he answers.
 
 ## When another skill starts the watch
 
@@ -67,17 +72,26 @@ When a caller started the watch, step 7 goes on to the caller's next step (for
 ## 2. Arm the waiter
 
 ```bash
-~/.claude/skills/watch-pr/wait.sh "$pr" "$since"
+~/.claude/skills/watch-pr/wait.sh "$pr" "$since"   # same path in pi
 ```
 
 `since` is the time on the `since` line the last waiter printed (step 3). On
 the first arm, straight after opening the PR, leave it off; it defaults to now.
 
-Run it with Bash `run_in_background: true`. It blocks until something needs
-you, then exits, and the harness wakes you when it does. You never poll or
-sleep, and Ian can keep using the session in the meantime. It is a waiter, not
-a long-running command, so it stays a background job inside herdr too, where
-the side-pane rule would otherwise apply. Keep one waiter per PR, never two.
+It blocks until something needs you, then exits. You never poll or sleep.
+Keep one waiter per PR, never two.
+
+- **Claude Code:** run it with Bash `run_in_background: true`. The harness
+  wakes you when it exits, and Ian can keep using the session in the meantime.
+  It is a waiter, not a long-running command, so it stays a background job
+  inside herdr too, where the side-pane rule would otherwise apply.
+- **pi:** pi has no background job that wakes it, so the watch is its own pi
+  session: the one that opened the PR starts it with the `subagent` tool
+  (`background: true`, name `watch-pr-<number>`, task `/skill:watch-pr <url>`)
+  and gets on with its work. In that watcher session, run the waiter in the
+  foreground with no `timeout`: blocking is the watcher's whole job, and pi's
+  bash tool has no default timeout. Outside herdr there is no watcher pane:
+  tell Ian that watching will block this session, and ask first.
 
 ## 3. On each wake
 
@@ -123,7 +137,7 @@ Read the failure before touching code:
 Then decide whose failure it is:
 
 - **The diff's.** Reproduce it locally and fix it
-  (`superpowers:systematic-debugging` for anything not obvious). Rerun the
+  (the superpowers `systematic-debugging` skill for anything not obvious). Rerun the
   failing test or linter locally, then commit and push. Restart
   `gh pr checks --watch` in the `pr-checks` pane.
 - **Not the diff's**, such as infrastructure, a known flake, or the same
@@ -149,7 +163,7 @@ approvals, "no issues found" summaries, and status comments a bot keeps
 editing.
 
 Before changing anything, check each remaining finding against the code
-(`superpowers:receiving-code-review`). Then:
+(the superpowers `receiving-code-review` skill). Then:
 
 - **You agree.** Fix it. Batch the round's fixes, run the relevant tests,
   commit and push. Then reply on each thread with what changed and the commit's
@@ -178,7 +192,8 @@ gh api graphql -F id=<thread id> \
 
 Keep replies short and factual: what changed, or why not. Skip thanks and
 "good catch", and don't restate the comment. End every reply with
-`(via Claude)` on its own line. Pass bodies through a quoted heredoc
+the agent that wrote it on its own line: `(via Claude)` from Claude Code,
+`(via pi)` from pi. Pass bodies through a quoted heredoc
 (`<<'EOF'`), because backticks and `$` are common in replies.
 
 ## 6. Green
@@ -195,7 +210,9 @@ When the PR is merged or closed, after a second quiet timeout (unless a calling
 skill asked to re-arm until merged or closed), or when Ian says stop:
 
 - Stop the waiter if it is still running.
-- Close the `pr-checks` pane you created.
+- Close the `pr-checks` pane you created. A pi watcher session started with
+  `background: true` then says it is done; Ian closes its pane, or the session
+  that started it does once it has read the summary.
 - Set STATUS.md to done, with the outcome.
 - Summarize in a few lines: the fixes pushed (commit URLs), the threads
   answered, and anything still left for Ian.

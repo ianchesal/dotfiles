@@ -18,7 +18,15 @@
     }
   ],
   "skills": [
-    "vendor/impeccable/.pi/skills/impeccable"
+    "vendor/impeccable/.pi/skills/impeccable",
+    "~/.claude/skills/coordinator",
+    "~/.claude/skills/dependabot",
+    "~/.claude/skills/merge",
+    "~/.claude/skills/open-pr",
+    "~/.claude/skills/rebase",
+    "~/.claude/skills/spec-review",
+    "~/.claude/skills/watch-pr",
+    "~/.claude/skills/worktree"
   ],
   "extensions": [
     "vendor/impeccable/.pi/extensions/impeccable-design-hook"

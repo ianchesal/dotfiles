@@ -9,11 +9,18 @@ allowed-tools: Read, Grep, Glob, Bash
 
 # Review A Spec
 
+In pi, which has no forked context: if anything came before this skill in your
+conversation, you are not fresh. Don't review here. Call the `subagent` tool
+with name `spec-review` and task `/skill:spec-review <the spec path>`, then
+relay its report unchanged as your answer.
+
 You are reviewing a spec with fresh eyes. You have none of the conversation that
 produced it, which is the point: judge the document and the codebase, not the
 intentions behind them.
 
 Review the spec document at: $ARGUMENTS
+
+(In pi, which leaves `$ARGUMENTS` as written, the path is the text that follows this skill.)
 
 If no path is given above, review the most recently modified file in
 `docs/superpowers/specs/` and say which file you picked. If a bare filename is
@@ -22,7 +29,7 @@ given, look for it in `docs/superpowers/specs/`.
 Follow these steps:
 
 1. Read the whole spec before commenting on any part of it
-2. Read enough of the surrounding project to judge the spec against reality: the repo's `CLAUDE.md`, and the files or subsystems the spec says it will touch. A spec that contradicts the codebase is the most valuable kind of finding
+2. Read enough of the surrounding project to judge the spec against reality: the repo's `AGENTS.md` or `CLAUDE.md`, and the files or subsystems the spec says it will touch. A spec that contradicts the codebase is the most valuable kind of finding
 3. Review it against the checks below
 4. Return the review as your final message, in the structure below
 

@@ -11,6 +11,8 @@ Rebase the current branch.
 
 Arguments: $ARGUMENTS
 
+In pi, which leaves `$ARGUMENTS` as written, the arguments are the text that follows this skill.
+
 Behavior:
 
 - No arguments: rebase on the current branch's base branch, the one it was cut

@@ -1,0 +1,184 @@
+// Tests for the herdr-subagent pi extension's core, driven by node's test
+// runner against a fake herdr and a fake pi (both shell scripts written here).
+// Run through script/tests/pi-herdr-subagent.test.sh, which checks that node can
+// strip TypeScript types first.
+
+import { execFile } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { agentName, briefFor, type Exec, runSubagents } from "../../home/dot_pi/agent/extensions/herdr-subagent/core.ts";
+
+const work = mkdtempSync(join(tmpdir(), "herdr-subagent-test-"));
+const log = join(work, "calls.log");
+
+// The fake herdr logs every call and answers like herdr 0.9.5. FAKE_MODE picks
+// how the sub-agent behaves: report (writes the report file named in its
+// brief), silent (writes nothing), blocked, stall (prompt reports
+// agent_prompt_stalled but the report is there), not_ready (stuck at startup).
+const fakeHerdr = join(work, "herdr");
+writeFileSync(
+  fakeHerdr,
+  `#!/usr/bin/env bash
+set -euo pipefail
+printf '%s\\n' "$*" >>"${log}"
+mode=\${FAKE_MODE:-report}
+case "$1 \${2:-}" in
+  "agent list") echo '{"result":{"agents":[{"name":"reviewer"}]}}' ;;
+  "pane split") n=$(grep -c '^pane split' "${log}"); echo "{\\"result\\":{\\"pane\\":{\\"pane_id\\":\\"w1:p1$n\\"}}}" ;;
+  "pane rename" | "pane close") echo '{"result":{"type":"ok"}}' ;;
+  "agent start")
+    if [ "$mode" = not_ready ]; then echo '{"error":{"code":"agent_not_ready","message":"startup prompt"}}' >&2; exit 1; fi
+    echo '{"result":{"type":"agent_started"}}' ;;
+  "agent prompt")
+    msg=$4
+    report=
+    if [[ $msg == Read\\ * ]]; then
+      file=\${msg#Read }; file=\${file%% and carry*}
+      report=$(grep -o '/[^ ]*report.md' "$file" || true)
+    else
+      report=$(grep -o '/[^ ]*report.md' <<<"$msg" || true)
+    fi
+    if [ -n "$report" ] && { [ "$mode" = report ] || [ "$mode" = stall ]; }; then echo "REPORT from $3" >"$report"; fi
+    if [ "$mode" = stall ]; then echo '{"error":{"code":"agent_prompt_stalled","message":"no activity"}}' >&2; exit 1; fi
+    echo '{"result":{"type":"ok"}}' ;;
+  "agent get")
+    s=idle; [ "$mode" = blocked ] && s=blocked
+    echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$s\\"}}}" ;;
+  "agent read") echo "last screen of $3" ;;
+  *) echo "unexpected: $*" >&2; exit 2 ;;
+esac
+`,
+);
+chmodSync(fakeHerdr, 0o755);
+
+const fakePi = join(work, "pi");
+writeFileSync(fakePi, `#!/usr/bin/env bash\nprintf 'pi %s\\n' "$*" >>"${log}"\necho "headless answer: \${@: -1}"\n`);
+chmodSync(fakePi, 0o755);
+
+const exec: Exec = (command, args, options) =>
+  new Promise((resolve) => {
+    execFile(command, args, { cwd: options.cwd, env: process.env }, (err, stdout, stderr) => {
+      resolve({ stdout, stderr, code: err ? ((err as any).code ?? 1) : 0 });
+    });
+  });
+
+function herdrEnv(mode = "report") {
+  process.env.FAKE_MODE = mode;
+  writeFileSync(log, "");
+  return { HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1", HERDR_BIN: fakeHerdr };
+}
+
+function calls(): string[] {
+  return readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
+}
+
+const base = { exec, cwd: work, tmpdir: work };
+
+test("agent names are valid herdr names and unique", () => {
+  const taken = new Set(["reviewer"]);
+  assert.equal(agentName("Reviewer", 0, taken), "reviewer-2");
+  assert.equal(agentName("Tests: Auth!", 1, taken), "tests-auth");
+  assert.equal(agentName("42 things", 2, taken), "things");
+  assert.equal(agentName(undefined, 3, taken), "subagent-4");
+  assert.ok(agentName("x".repeat(60), 4, taken).length <= 32);
+});
+
+test("a slash command is sent as the message itself; prose goes through a brief file", async () => {
+  const dir = mkdtempSync(join(work, "brief-"));
+  assert.equal(await briefFor("/skill:watch-pr https://x/pull/1", dir, undefined), "/skill:watch-pr https://x/pull/1");
+  const msg = await briefFor("Review the diff.\nBe brief.", dir, join(dir, "report.md"));
+  assert.match(msg, /^Read .*task\.md and carry out the task in it\.$/);
+  const brief = readFileSync(join(dir, "task.md"), "utf8");
+  assert.match(brief, /Review the diff\./);
+  assert.match(brief, /report\.md/);
+});
+
+test("in herdr: split, start pi, prompt, read the report, close the pane", async () => {
+  const [r] = await runSubagents([{ name: "reviewer", task: "Review it." }], { ...base, env: herdrEnv() });
+  assert.equal(r.status, "done");
+  assert.equal(r.name, "reviewer-2");
+  assert.equal(r.report, "REPORT from reviewer-2");
+  const c = calls();
+  assert.ok(c.includes("pane split w1:p1 --direction right --cwd " + work + " --no-focus"));
+  assert.ok(c.some((l) => l.startsWith("agent start reviewer-2 --kind pi --pane w1:p11")));
+  assert.ok(c.some((l) => l.startsWith("agent prompt reviewer-2 Read ") && l.endsWith("--wait")));
+  assert.ok(c.includes("pane close w1:p11"));
+});
+
+test("parallel tasks: first pane to the right, the rest stacked under it", async () => {
+  const rs = await runSubagents(
+    [
+      { name: "a", task: "one" },
+      { name: "b", task: "two" },
+      { name: "c", task: "three" },
+    ],
+    { ...base, env: herdrEnv() },
+  );
+  assert.deepEqual(rs.map((r) => r.status), ["done", "done", "done"]);
+  const splits = calls().filter((l) => l.startsWith("pane split"));
+  assert.deepEqual(
+    splits.map((l) => l.split(" ").slice(2, 5).join(" ")),
+    ["w1:p1 --direction right", "w1:p11 --direction down", "w1:p12 --direction down"],
+  );
+});
+
+test("a model is passed to pi after --", async () => {
+  await runSubagents([{ task: "x" }], { ...base, env: herdrEnv(), model: "openrouter/~google/gemini-neon-latest" });
+  assert.ok(calls().some((l) => l.endsWith("-- --model openrouter/~google/gemini-neon-latest")));
+});
+
+test("background: prompt without --wait, return at once, leave the pane", async () => {
+  const [r] = await runSubagents([{ name: "watch-pr-1", task: "/skill:watch-pr https://x/pull/1" }], {
+    ...base,
+    env: herdrEnv(),
+    background: true,
+  });
+  assert.equal(r.status, "started");
+  assert.equal(r.pane, "w1:p11");
+  const c = calls();
+  assert.ok(c.includes("agent prompt watch-pr-1 /skill:watch-pr https://x/pull/1"));
+  assert.ok(!c.some((l) => l.startsWith("pane close")));
+});
+
+test("blocked: the pane stays open and its screen comes back", async () => {
+  const [r] = await runSubagents([{ name: "q", task: "ask" }], { ...base, env: herdrEnv("blocked") });
+  assert.equal(r.status, "blocked");
+  assert.match(r.report, /last screen of q/);
+  assert.ok(!calls().some((l) => l.startsWith("pane close")));
+});
+
+test("a prompt that stalls because the agent finished fast still yields its report", async () => {
+  const [r] = await runSubagents([{ name: "fast", task: "quick" }], { ...base, env: herdrEnv("stall") });
+  assert.equal(r.status, "done");
+  assert.equal(r.report, "REPORT from fast");
+});
+
+test("no report file: failed, pane kept, screen returned", async () => {
+  const [r] = await runSubagents([{ name: "quiet", task: "x" }], { ...base, env: herdrEnv("silent") });
+  assert.equal(r.status, "failed");
+  assert.match(r.report, /no report written/);
+  assert.ok(!calls().some((l) => l.startsWith("pane close")));
+});
+
+test("pi stuck at a startup prompt reports blocked", async () => {
+  const [r] = await runSubagents([{ name: "trust", task: "x" }], { ...base, env: herdrEnv("not_ready") });
+  assert.equal(r.status, "blocked");
+  assert.match(r.report, /startup prompt/);
+});
+
+test("outside herdr: headless pi -p, stdout is the report", async () => {
+  writeFileSync(log, "");
+  const [r] = await runSubagents([{ task: "do it" }], { ...base, env: { PI_BIN: fakePi } });
+  assert.equal(r.status, "done");
+  assert.equal(r.report, "headless answer: do it");
+  assert.ok(calls().includes("pi -p --no-session do it"));
+});
+
+test("outside herdr, background is refused", async () => {
+  const [r] = await runSubagents([{ task: "x" }], { ...base, env: {}, background: true });
+  assert.equal(r.status, "failed");
+  assert.match(r.report, /need herdr/);
+});

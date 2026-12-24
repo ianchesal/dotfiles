@@ -231,6 +231,31 @@ check "PROMPT_FILE reaches claude-oracle as one shell word" "1" \
 run "$repo" ''
 check "an empty branch prompt calls no herdr" "0" "$(wc -l <"$work/calls" | tr -d ' ')"
 
+# --- AGENT_KIND=pi starts pi instead of claude ---------------------------------
+AGENT_KIND=pi run "$repo" pi-plain
+check "AGENT_KIND=pi starts pi, with no claude flags" "1" \
+  "$(grep -c -- '^agent start pi-plain --kind pi --pane w3:p1$' "$work/calls" || true)"
+check "AGENT_KIND=pi never asks for claude-oracle" "" "$(cat "$work/shell-calls")"
+
+: >"$work/calls"
+(cd "$repo" && HERDR_CALLS=$work/calls HERDR_BIN=$work/herdr BRANCH=pi-task AGENT_KIND=pi \
+  SHELL=$work/shell SHELL_CALLS=$work/shell-calls HAS_ORACLE=1 \
+  PROMPT_FILE=/tmp/task.md "$subject" </dev/null >"$work/out" 2>"$work/err")
+check "PROMPT_FILE becomes pi's first message, even where claude-oracle exists" "1" \
+  "$(grep -c -- '^agent start pi-task --kind pi --pane w3:p1 -- Read the task in /tmp/task.md and carry it out.$' "$work/calls" || true)"
+
+if AGENT_KIND=pi AGENT_ERROR=agent_not_ready run "$repo" pi-trust; then
+  check "pi at its trust prompt is not a failure" "yes" "$(grep -q 'pi is waiting at a startup prompt' "$work/out" && echo yes || echo no)"
+else
+  check "pi at its trust prompt is not a failure" "exit 0" "nonzero exit"
+fi
+
+if AGENT_KIND=codex run "$repo" nope; then
+  check "an unknown AGENT_KIND fails" "nonzero exit" "exit 0"
+else
+  check "an unknown AGENT_KIND fails" "nonzero exit" "nonzero exit"
+fi
+
 # --- outside a repo is an error ----------------------------------------------
 mkdir -p "$work/plain"
 if run "$work/plain" feat; then

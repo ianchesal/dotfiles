@@ -15,7 +15,7 @@ This file provides guidance to AI agents working on this repository.
   and **everything else at the repo root is invisible to chezmoi**: `asdf/`,
   `bootstrap/`, `brew/`, `claude/`, `debian/`, `docs/`, `just/`, `nvim/`, `pi/`,
   `script/`, `slack/`, `terminal/`, `winterm/`, plus `justfile`, `README.md`,
-  `TODO.md`, and the `.claude/`, `.devcontainer/` and `.github/` dirs
+  `TODO.md`, and the `.agents/`, `.claude/`, `.devcontainer/` and `.github/` dirs
 - Four chezmoi control files: `.chezmoiroot` at the repo root;
   `home/.chezmoiremove`, which lists paths chezmoi should delete from a machine
   on the next apply; `home/.chezmoiignore`, a template that skips `~/.ssh`, `~/.aws` and `~/.pi` on
@@ -368,10 +368,14 @@ This file provides guidance to AI agents working on this repository.
 - **claude is herdr-aware** through three pieces, all no-ops outside herdr:
   - `home/dot_claude/hooks/executable_herdr-context.sh`, a SessionStart hook
     (`startup|resume|clear|compact`) that prints the workspace/tab/pane IDs and
-    then `herdr-context.md` beside it. SessionStart stdout becomes session
+    then `herdr-context.md` beside it (rendered from
+    `home/.chezmoitemplates/herdr-context.md`, which pi shares). SessionStart stdout becomes session
     context, so the policy -- long jobs in side panes, sibling agents in herdr
     panes instead of Agent-tool subagents, focus and closing rules -- costs
-    nothing in sessions outside herdr. **Edit the policy in `herdr-context.md`**
+    nothing in sessions outside herdr. **Edit the policy in
+    `home/.chezmoitemplates/herdr-context.md`**: Claude-only sections (the
+    STATUS.md sidebar hook, delegating to sibling claudes by hand) sit behind
+    `{{ if eq .agent "claude" -}}`, and pi gets its own sub-agent section
   - `home/dot_claude/hooks/executable_herdr-status.sh`, a PostToolUse hook on
     `Write|Edit|MultiEdit`: when claude writes a `STATUS.md` it sets the pane
     title to the task name, labels `State: blocked` on the done/idle states
@@ -393,6 +397,11 @@ This file provides guidance to AI agents working on this repository.
   allowed where re-adding or templating the file is not. `CLAUDE_SETTINGS`
   points it at a copy. `just doctor` flags a machine that still needs it.
   Tests: `script/tests/herdr-claude-hooks.test.sh`
+- `add-worktree.sh` takes `AGENT_KIND=claude|pi` (default claude). pi gets
+  the same first message (`Read the task in $PROMPT_FILE ...`) and none of
+  claude's flags or claude-oracle; its startup prompt is project trust, also
+  reported as success. The `coordinator` and `worktree` skills start the same
+  kind of agent as the one running them
 - The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr. Both
   dispatchers, the `fix-vuln` skill and `vln-dispatch`'s worker pool go through
   `add-worktree.sh`'s non-interactive inputs (`BRANCH`, `BASE`, `PROMPT_FILE`,
@@ -966,6 +975,46 @@ This file provides guidance to AI agents working on this repository.
   `/` so a project's `.pi`/`.agents` skills don't leak into the list. The
   global gitignore ignores `/.pi/`, so a test that commits a `.pi/` fixture
   needs `-c core.excludesFile=/dev/null`
+- **Ian's own dev skills are shared, not copied.** One source stays in
+  `home/dot_claude/skills/`; the repo-owned `skills` key in `pi/settings.json`
+  points pi at the deployed `~/.claude/skills/<name>` for `coordinator`,
+  `dependabot`, `merge`, `open-pr`, `rebase`, `spec-review`, `watch-pr` and
+  `worktree`. The journal, briefing, work and VLN skills stay off the list.
+  Skills are written to run in both: pi ignores `allowed-tools`, `context`,
+  `agent` and `argument-hint` without warning, but **does not substitute
+  `$ARGUMENTS`** (only its prompt templates do; a skill's arguments arrive as
+  text after it), so each skill that reads arguments says so. Where the two
+  differ the skill names both (`watch-pr`'s waiter, `(via Claude)`/`(via pi)`,
+  `spec-review`'s fresh context)
+- **This repo's own skills** reach pi through `.agents/skills/` at the repo
+  root, which pi discovers once the project is trusted: one symlink per dev
+  skill into `.claude/skills/` (`bumping-pi-pins`, `managing-nvim-plugins`),
+  so `morning-feedback` stays Claude-only. pi follows per-skill and
+  whole-directory symlinks alike
+- **Two extensions of our own** deploy to `~/.pi/agent/extensions/`:
+  - `herdr-subagent` registers a `subagent` tool (the name superpowers'
+    subagent workflows look for). In herdr each task becomes a pi in a pane
+    beside the caller (first to the right, the rest stacked under it), started
+    with `herdr agent start --kind pi` and prompted with a brief file that asks
+    for a report file; the tool returns the report and closes the pane, or
+    keeps the pane and returns its screen when the agent is `blocked` or wrote
+    no report. `background: true` returns once the agent is prompted (the PR
+    watcher). Outside herdr it runs `pi -p --no-session` instead. A prompt
+    that finishes inside herdr's five-second activity window comes back
+    `agent_prompt_stalled`, which is read as settled, not failed. Logic in
+    `core.ts` (no pi imports, erasable TypeScript only); tests:
+    `script/tests/pi-herdr-subagent.test.sh`, node's test runner against a
+    fake herdr and pi, skipped on a node without type stripping
+  - `herdr-context` adds the pane IDs and `~/.pi/agent/herdr-context.md` (the
+    shared policy, pi's render) as a `herdr_context` system-prompt section
+    inside herdr, and registers nothing outside it. A section rather than a
+    replaced prompt, so pi's prompt cache holds
+- `herdr integration install pi` (herdr's state-reporting extension,
+  `~/.pi/agent/extensions/herdr-agent-state.ts`) is machine-local and run by
+  hand per machine, like claude's; `just doctor` warns when it is missing.
+  The subagent tool's waits depend on herdr seeing pi's working/idle state
+- pi has no STATUS.md sidebar hook yet (Claude's `herdr-status.sh` is a
+  PostToolUse hook pi cannot run)
 - Global instructions: `~/.pi/agent/AGENTS.md`, rendered from the same template
   as `~/.claude/CLAUDE.md` (see Claude Configuration)
 

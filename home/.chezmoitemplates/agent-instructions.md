@@ -73,16 +73,22 @@ To hand off:
    Once you've read the result and no longer need the folder, delete
    `~/src/handoff/<task>/` so its output doesn't keep syncing.
 
+{{ end -}}
 ## PRs you open
+{{ if eq .agent "claude" -}}
 - When you open a PR in any repo, start the `watch-pr` skill in the same turn, whether the PR came from
   `open-pr`, a bare `gh pr create` or anything else. Don't ask first and don't wait to be told
+{{ else -}}
+- When you open a PR in any repo, start watching it in the same turn with the `watch-pr` skill: call the
+  `subagent` tool with `background: true`, name `watch-pr-<number>` and task `/skill:watch-pr <PR URL>`, so the
+  watch runs as its own pi in a herdr pane. Don't ask first and don't wait to be told
+{{ end -}}
 - This is my standing OK, for that PR only, to commit and push fixes to its branch, re-run failed CI jobs, reply on
-  its review threads under my account (every reply ends with `(via Claude)`) and resolve bot threads you fixed. It
+  its review threads under my account (every reply ends with `(via {{ if eq .agent "claude" }}Claude{{ else }}pi{{ end }})`) and resolve bot threads you fixed. It
   never covers merging, closing or approving it, or rewriting pushed history
 - Watch until it's merged or closed. Disagreements with human reviewers, questions aimed at me, design or scope
   changes, merge conflicts and checks that keep failing come to me before anything is posted or pushed
 
-{{ end -}}
 # Technical Preferences
 
 ## Security & Safety

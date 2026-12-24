@@ -1,12 +1,12 @@
 ---
 name: worktree
-description: Launch one or more tasks in new git worktrees, each opened as a herdr workspace with its own claude.
+description: Launch one or more tasks in new git worktrees, each opened as a herdr workspace with its own claude (or pi) agent.
 disable-model-invocation: true
 allowed-tools: Bash, Write
 ---
 
 Launch one or more tasks in new git worktrees. Each one becomes a herdr
-workspace with a claude agent already working on its task.
+workspace with a claude (or pi) agent already working on its task.
 
 Tasks: $ARGUMENTS
 
@@ -114,8 +114,13 @@ user's focus, starts claude with the prompt file as its first message, and
 prints `agent <name> in pane <id>`.
 
 If it reports that claude is waiting at a startup prompt (folder trust on a new
-path), the task is queued behind it. Tell the user which workspace needs them to
-accept it. Don't answer it yourself.
+path; for pi, project trust), the task is queued behind it. Tell the user
+which workspace needs them to accept it. Don't answer it yourself.
+
+**Agent kind.** Start the same kind of agent you are: claude from Claude Code,
+pi from pi, by putting `AGENT_KIND=pi` in front of the command. Ian can ask for
+the other kind. A pi worktree agent runs skills as `/skill:<name>`, so tell it
+`/skill:merge` where this skill says `/merge`.
 
 After dispatching, tell the user the branches and agent names you created.
 
