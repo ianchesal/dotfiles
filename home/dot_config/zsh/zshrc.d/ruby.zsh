@@ -44,14 +44,21 @@ if (( $+commands[brew] )); then
     # the resulting psych.so dies at require time with
     #   libyaml-0.so.2: cannot open shared object file
     # and every YAML-dependent tool goes with it -- including bundler, which needs
-    # psych to read gem checksums, so even `bundle update` fails. Naming the prefix
-    # here gets ruby-build to record the rpath. Guarded on the .so actually being
+    # psych to read gem checksums, so even `bundle update` fails.
+    #
+    # --with-libyaml-dir alone does NOT fix this: mkmf's dir_config turns it into
+    # -I/-L for psych and nothing more, and ruby-build sets no rpath for libyaml
+    # (it only does that for an OpenSSL it builds itself). The rpath has to be
+    # asked for explicitly. It goes in as a configure variable (LDFLAGS=... is a
+    # word autoconf accepts) rather than an exported LDFLAGS, so it reaches only
+    # Ruby's build and not every other compile run from this shell; RbConfig then
+    # carries it into native gem extensions too. Guarded on the .so actually being
     # present so Debian/WSL2 boxes without the brew formula keep using system
     # libyaml (already on the loader path). Use the opt/ symlink, never a Cellar
-    # path -- see asdf/reinstall-ruby.sh, which passes the same flag.
+    # path -- see asdf/reinstall-ruby.sh, which bakes in the same rpath.
     ruby_libyaml_dir="$(brew --prefix libyaml 2>/dev/null)"
     if [[ -n "$ruby_libyaml_dir" && -e "$ruby_libyaml_dir/lib/libyaml-0.so.2" ]]; then
-      export RUBY_CONFIGURE_OPTS="${RUBY_CONFIGURE_OPTS} --with-libyaml-dir=${ruby_libyaml_dir}"
+      export RUBY_CONFIGURE_OPTS="${RUBY_CONFIGURE_OPTS} --with-libyaml-dir=${ruby_libyaml_dir} LDFLAGS=-Wl,-rpath,${ruby_libyaml_dir}/lib"
     fi
     unset ruby_libyaml_dir
 
