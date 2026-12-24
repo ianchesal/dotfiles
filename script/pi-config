@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+#
+# pi-config -- keep the repo's share of pi's config in ~/.pi/agent without
+# owning the files pi writes itself.
+#
+# pi rewrites settings.json (`pi install`, /settings, changelog bookkeeping), so
+# chezmoi cannot own the file whole. This merges in only the keys the repo
+# declares and leaves every other key as pi left it.
+#
+#   pi-config settings <managed.json>
+#       Filter for chezmoi's modify_settings.json: the live settings.json on
+#       stdin, the merged file on stdout. Each top-level key in managed.json
+#       replaces the live one -- the repo owns those keys outright. When nothing
+#       changes the input is echoed byte for byte, so `chezmoi diff` stays quiet
+#       however pi chose to format the file.
+#
+# Requires jq. Malformed JSON on either side is an error, never a clobber.
+
+set -euo pipefail
+
+die() {
+  printf 'pi-config: %s\n' "$1" >&2
+  exit 1
+}
+
+usage() { die 'usage: pi-config settings <managed.json>'; }
+
+command -v jq >/dev/null 2>&1 || die 'jq is required'
+
+# The managed file must be a JSON object; anything else is a repo mistake.
+load_managed() {
+  [ -f "$1" ] || die "managed file not found: $1"
+  jq -e 'type == "object"' "$1" >/dev/null 2>&1 || die "managed file is not a JSON object: $1"
+}
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+cmd_settings() {
+  local managed=$1 live=$work/live.json merged=$work/merged.json
+  load_managed "$managed"
+  cat >"$live"
+  if [ -z "$(tr -d '[:space:]' <"$live")" ]; then
+    # chezmoi passes an empty stdin when the file does not exist yet.
+    printf '{}\n' >"$live"
+  elif ! jq -e 'type == "object"' "$live" >/dev/null 2>&1; then
+    die 'live settings.json is not a JSON object -- fix or remove it, then re-apply'
+  fi
+  jq --indent 2 --slurpfile m "$managed" '. + $m[0]' "$live" >"$merged"
+  if [ "$(jq -S . "$live")" = "$(jq -S . "$merged")" ]; then
+    cat "$live"
+  else
+    cat "$merged"
+  fi
+}
+
+case "${1:-}" in
+  settings) [ $# -eq 2 ] || usage; cmd_settings "$2" ;;
+  *) usage ;;
+esac

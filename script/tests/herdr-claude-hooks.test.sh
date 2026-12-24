@@ -16,6 +16,14 @@ status=$hooks/executable_herdr-status.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# The hook prints the herdr-context.md beside it. In the source tree that file
+# is a chezmoi template shared with pi, so run a copy of the hook next to a
+# stand-in policy instead of rendering one.
+mkdir -p "$work/hooks"
+cp "$context" "$work/hooks/herdr-context.sh"
+printf '# Running inside herdr\n\npolicy body\n' >"$work/hooks/herdr-context.md"
+context=$work/hooks/herdr-context.sh
+
 failures=0
 check() {
   local label=$1 expected=$2 actual=$3
@@ -73,6 +81,14 @@ hook "$work/STATUS.md"
 check 'working: sets title, clears labels' \
   'pane|report-metadata|w3:p1|--source|claude-status|--agent|claude|--title|fix dns|--clear-state-labels' \
   "$(cat "$work/calls")"
+
+HERDR_STATUS_AGENT=pi hook "$work/STATUS.md"
+check 'pi (HERDR_STATUS_AGENT=pi): reports as pi' \
+  'pane|report-metadata|w3:p1|--source|pi-status|--agent|pi|--title|fix dns|--clear-state-labels' \
+  "$(cat "$work/calls")"
+
+HERDR_STATUS_AGENT=nonsense hook "$work/STATUS.md"
+check 'an unknown HERDR_STATUS_AGENT reports nothing' '' "$(cat "$work/calls")"
 
 hook "$work/README.md"
 check 'other files are ignored' '' "$(cat "$work/calls")"

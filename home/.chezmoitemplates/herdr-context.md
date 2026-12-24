@@ -1,3 +1,9 @@
+{{- /*
+  herdr policy shared by Claude Code (~/.claude/hooks/herdr-context.md, printed
+  by herdr-context.sh) and pi (~/.pi/agent/herdr-context.md, added to the system
+  prompt by the herdr-context extension). The caller passes (dict "agent"
+  "claude"|"pi"). Edit here, not in the deployed files.
+*/ -}}
 # Running inside herdr
 
 You are in a herdr-managed pane. herdr is the terminal Ian works in: it arranges
@@ -39,11 +45,17 @@ background job.
 ## STATUS.md shows in the sidebar
 
 A hook copies STATUS.md into herdr's sidebar: the task name becomes this pane's
+{{ if eq .agent "claude" -}}
 title, and `State: blocked` shows as a label. When you stop on a MacBook handoff,
 it also sends Ian a herdr notification. The hook only sees writes made with the
 Write and Edit tools, so always update STATUS.md with those, never with a shell
 redirect or heredoc.
-
+{{ else -}}
+title, and `State: blocked` shows as a label. The hook only sees writes made
+with the write and edit tools, so always update STATUS.md with those, never with
+a shell redirect or heredoc.
+{{ end }}
+{{ if eq .agent "claude" -}}
 ## Sibling agents instead of in-process subagents
 
 When Ian asks you to delegate (a review, a second opinion, work in parallel),
@@ -66,6 +78,27 @@ when asked.
   `coordinator` skill.
 - Close the panes you created once you have the results.
 
+{{ else -}}
+## Sub-agents run in herdr panes
+
+Use the `subagent` tool to delegate: when Ian asks for a review, a second
+opinion or parallel work, and whenever a skill calls for a subagent
+(superpowers' subagent-driven-development and dispatching-parallel-agents,
+`spec-review`). Each sub-agent is a pi in its own herdr pane next to yours, so
+Ian can watch it and talk to it, and the tool returns its report.
+
+- Give each task a short `name` for its job (`reviewer`, `tests-auth`). Several
+  `tasks` in one call run in parallel, stacked beside your pane.
+- `background: true` starts the agent and returns at once, leaving it running
+  on its own, such as a PR watcher (`/skill:watch-pr <url>`). Without it the
+  call waits for the report and closes the pane.
+- A sub-agent that stops on a question or approval comes back `blocked`, with
+  its pane left open. Read it and ask Ian before answering on its behalf.
+- Sub-agents share your checkout, so keep parallel ones to read-only work such
+  as reviews. Agents that will edit files in parallel each get their own
+  worktree: use the `coordinator` skill.
+
+{{ end -}}
 ## Safety
 
 - Target your own pane with `--current` or `$HERDR_PANE_ID`, and other panes by

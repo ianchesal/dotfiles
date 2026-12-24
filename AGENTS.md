@@ -13,12 +13,12 @@ This file provides guidance to AI agents working on this repository.
   copied into place, not symlinked
 - `.chezmoiroot` contains `home`, so the chezmoi source state lives in `home/`
   and **everything else at the repo root is invisible to chezmoi**: `asdf/`,
-  `bootstrap/`, `brew/`, `claude/`, `debian/`, `docs/`, `just/`, `nvim/`,
+  `bootstrap/`, `brew/`, `claude/`, `debian/`, `docs/`, `just/`, `nvim/`, `pi/`,
   `script/`, `slack/`, `terminal/`, `winterm/`, plus `justfile`, `README.md`,
-  `TODO.md`, and the `.claude/`, `.devcontainer/` and `.github/` dirs
+  `TODO.md`, and the `.agents/`, `.claude/`, `.devcontainer/` and `.github/` dirs
 - Four chezmoi control files: `.chezmoiroot` at the repo root;
   `home/.chezmoiremove`, which lists paths chezmoi should delete from a machine
-  on the next apply; `home/.chezmoiignore`, a template that skips `~/.ssh` and `~/.aws` on
+  on the next apply; `home/.chezmoiignore`, a template that skips `~/.ssh`, `~/.aws` and `~/.pi` on
   work machines (`~/.work_machine`) and the cloud workstation
   (`/etc/workstation-startup.d`), and skips `~/.1password` everywhere but macOS;
   and `home/.chezmoi.toml.tmpl`, which `chezmoi init` renders
@@ -40,9 +40,15 @@ This file provides guidance to AI agents working on this repository.
   `private_dot_1password`, `private_dot_aws/private_config.tmpl`, plus
   `create_private_settings.json`) — it applies
   per entry, so a file inside a `private_` dir still needs its own prefix,
+  `modify_` (one entry, `dot_pi/agent/modify_settings.json.tmpl`: a script fed
+  the live file on stdin whose stdout becomes the new file, for a file the app
+  rewrites itself -- see Pi Configuration),
   `run_once_before_*` (one entry, the Brewfile bootstrap) and `run_once_after_*`
   (four entries, setup scripts). Ordering matters: `before` runs ahead of any
   config being written, `after` once everything has landed
+- `home/.chezmoitemplates/` holds templates shared between targets, pulled in
+  with `{{ template "<name>" <data> }}`. One so far: `agent-instructions.md`,
+  rendered into both `~/.claude/CLAUDE.md` and `~/.pi/agent/AGENTS.md`
 - **In templates the repo root is `.chezmoi.workingTree`**, never
   `.chezmoi.sourceDir` (which resolves to `<repo>/home`)
 - **`nvim/` is deliberately NOT in the source state.** It stays at the repo root
@@ -52,8 +58,8 @@ This file provides guidance to AI agents working on this repository.
   status`/`diff`/`verify` — that is intended
 - Every config deploys on every platform. No OS gating: a kitty config on Linux
   is inert and not worth a template guard. The exceptions are `~/.ssh` (and
-  the macOS-only `~/.1password` symlink) and `~/.aws`, gated in
-  `home/.chezmoiignore` — see SSH Configuration and AWS Configuration
+  the macOS-only `~/.1password` symlink), `~/.aws` and `~/.pi`, gated in
+  `home/.chezmoiignore` — see SSH, AWS and Pi Configuration
 - `~/.work_machine` stays a **runtime** check
   (`home/dot_config/gh-dash/executable_gh-dash.sh` reads the file itself) so
   tmux popups and cron agree with interactive shells. Both `config.yml` and
@@ -188,7 +194,10 @@ This file provides guidance to AI agents working on this repository.
 - Install the `xterm-kitty` terminfo on a remote Linux box so kitty clients get a working TERM (no-op if present; `FORCE=1` reinstalls): `just kitty::terminfo`
 - Move a live `~/.claude/settings.json` off the workmux hooks and onto the herdr pair, showing the diff and asking first: `just claude::herdr-hooks` (`FORCE=1` skips the prompt)
 - Install or refresh herdr's agent skill for Claude Code (`~/.claude/skills/herdr`, regenerated from `herdr --skill`): `just herdr::skill` (also runs in the `update` fan-out)
-- Install pi with pi.dev's installer (on demand, never automatic): `just pi::install`
+- Install pi with pi.dev's installer (on demand, never automatic, personal machines only): `just pi::install`
+- Check out pi's vendored skill slices (`pi/vendor`) under `~/.pi/agent/vendor`: `just pi::vendor` (also run by `pi::install` and `pi::update`)
+- List the skills pi loads and where each comes from: `just pi::skills`
+- Show which third-party pi pins have a release at least 7 days old: `just pi::outdated` (moving them is the repo `bumping-pi-pins` skill, driving `script/pi-pins bump`)
 - Update pi and its extensions: `just pi::update` (also runs in the `update` fan-out, so `dfu` covers it)
 - Pin pi to Homebrew's node: `just pi::link-node` (also run by `pi::install` and `pi::update`)
 - Pull `~/.ssh/config.d` host blocks from 1Password: `just ssh::sync` (also runs in the `update` fan-out)
@@ -359,16 +368,22 @@ This file provides guidance to AI agents working on this repository.
 - **claude is herdr-aware** through three pieces, all no-ops outside herdr:
   - `home/dot_claude/hooks/executable_herdr-context.sh`, a SessionStart hook
     (`startup|resume|clear|compact`) that prints the workspace/tab/pane IDs and
-    then `herdr-context.md` beside it. SessionStart stdout becomes session
+    then `herdr-context.md` beside it (rendered from
+    `home/.chezmoitemplates/herdr-context.md`, which pi shares). SessionStart stdout becomes session
     context, so the policy -- long jobs in side panes, sibling agents in herdr
     panes instead of Agent-tool subagents, focus and closing rules -- costs
-    nothing in sessions outside herdr. **Edit the policy in `herdr-context.md`**
+    nothing in sessions outside herdr. **Edit the policy in
+    `home/.chezmoitemplates/herdr-context.md`**: Claude-only sections (the
+    STATUS.md sidebar hook, delegating to sibling claudes by hand) sit behind
+    `{{ if eq .agent "claude" -}}`, and pi gets its own sub-agent section
   - `home/dot_claude/hooks/executable_herdr-status.sh`, a PostToolUse hook on
     `Write|Edit|MultiEdit`: when claude writes a `STATUS.md` it sets the pane
     title to the task name, labels `State: blocked` on the done/idle states
     (`pane report-metadata --source claude-status`), and fires a herdr
     notification when the block is a `~/src/handoff` script. It can't see shell
-    redirects, so the policy tells claude to use Write/Edit for STATUS.md
+    redirects, so the policy tells claude to use Write/Edit for STATUS.md.
+    pi's `herdr-status` extension runs the same script with
+    `HERDR_STATUS_AGENT=pi` (`--source pi-status`)
   - herdr's own skill (`herdr --skill`) installed to `~/.claude/skills/herdr`
     by `just herdr::skill` (in the `update` fan-out). Generated per herdr
     version and untracked, like the `_claude` completion spec
@@ -384,6 +399,11 @@ This file provides guidance to AI agents working on this repository.
   allowed where re-adding or templating the file is not. `CLAUDE_SETTINGS`
   points it at a copy. `just doctor` flags a machine that still needs it.
   Tests: `script/tests/herdr-claude-hooks.test.sh`
+- `add-worktree.sh` takes `AGENT_KIND=claude|pi` (default claude). pi gets
+  the same first message (`Read the task in $PROMPT_FILE ...`) and none of
+  claude's flags or claude-oracle; its startup prompt is project trust, also
+  reported as success. The `coordinator` and `worktree` skills start the same
+  kind of agent as the one running them
 - The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr. Both
   dispatchers, the `fix-vuln` skill and `vln-dispatch`'s worker pool go through
   `add-worktree.sh`'s non-interactive inputs (`BRANCH`, `BASE`, `PROMPT_FILE`,
@@ -677,8 +697,16 @@ This file provides guidance to AI agents working on this repository.
 - Source state is `home/dot_claude/`, deployed to `~/.claude` — **not** under
   `.config/`. Claude Code does not honour XDG for its own directory, so this one
   config deliberately breaks the XDG pattern the rest of the repo follows
-- Global memory file is `home/dot_claude/CLAUDE.md`, deployed to
-  `~/.claude/CLAUDE.md`, for persistent context across Claude Code sessions
+- Global memory file is `~/.claude/CLAUDE.md`, for persistent context across
+  Claude Code sessions. Its source is `home/.chezmoitemplates/agent-instructions.md`,
+  which `home/dot_claude/CLAUDE.md.tmpl` renders with `agent` = `claude`; pi's
+  `~/.pi/agent/AGENTS.md` renders the same file with `agent` = `pi`. Sections only
+  one agent can act on (the MacBook handoff, PRs you open / `watch-pr`, the
+  Datadog example) sit behind `{{ if eq .agent "claude" -}}`. **Edit the shared
+  template**, never the deployed files, and since `CLAUDE.md` is now a template,
+  `chezmoi re-add` cannot capture a live edit to it. After an edit, `chezmoi
+  --source "$(git rev-parse --show-toplevel)" cat ~/.claude/CLAUDE.md` shows the
+  result; a `-}}` trims *all* whitespace after it, blank lines included
 - Memory file maintains important context, preferences, and recurring tasks
 - Structure memory file with clear section headers and descriptive content
 - Memory file content should be concise and focused on high-value information
@@ -829,7 +857,8 @@ This file provides guidance to AI agents working on this repository.
 ## Pi Configuration
 
 - `pi` is `@earendil-works/pi-coding-agent`, a Node CLI coding agent. Recipes in
-  `just/pi.just`; the one-shot cleanup is `script/pi-purge-legacy`
+  `just/pi.just`; the one-shot cleanup is `script/pi-purge-legacy`. The
+  user-facing setup and overview is `docs/tools/pi.md`
 - **Installed and updated by pi's own installer** since October 2026 (`curl
   -fsSL https://pi.dev/install.sh | sh`, which `just pi::install` wraps). It is
   a managed install: `~/.pi/agent/install/releases/<version>` with every
@@ -891,6 +920,110 @@ This file provides guidance to AI agents working on this repository.
   chunks and native addons are not, so the session breaks minutes later on
   whatever it reaches for next. A managed pi looks the same by name, so quit pax
   sessions first. `FORCE=1` overrides, loudly
+
+- **Personal machines only.** pi runs on a personal OpenRouter key, so
+  `home/.chezmoiignore` keeps `~/.pi` off work machines and the cloud
+  workstation, `pi::install` refuses there (`_personal`), `pi::update` no-ops
+  and `just doctor` skips the section
+- **The OpenRouter key is `OPENROUTER_API_KEY`, exported from `~/.secrets`** (the
+  machine-local, 0600 file `.zshrc` sources last), copied there by hand from the
+  1Password item. It was a `!op read` command in `auth.json` first, and that was
+  dropped in December 2026: `op` needs a signed-in session, which on Linux/WSL
+  lives in one shell's environment and lapses after 30 idle minutes, and herdr
+  panes inherit the server's frozen environment so they never see it. pi reads
+  the variable at startup, so a running session keeps working for hours. pi
+  prefers a stored `auth.json` credential over the variable, so **never `/login
+  openrouter`** on these machines; `just doctor` warns if `auth.json` grows an
+  `openrouter` entry, and also if `~/.secrets` lacks the variable (it checks
+  presence, never prints the value)
+- **Settings: the repo owns some keys, pi owns the file.** pi rewrites
+  `~/.pi/agent/settings.json` itself (`pi install`, `/settings`), so it is not in
+  the source state whole. `pi/settings.json` holds the keys the repo owns --
+  `defaultProvider`, `defaultModel`, `enabledModels` (the `Ctrl+P` cycle) -- and
+  `modify_settings.json.tmpl` runs `script/pi-config settings` on every apply:
+  those keys replace the live ones, every other key is left as pi wrote it, and
+  an unchanged file is echoed byte for byte so `chezmoi diff` stays quiet. A
+  change made to an owned key inside pi (`/settings`, `/scoped-models`) is
+  reverted on the next apply; change it here. Tests:
+  `script/tests/pi-config.test.sh`
+- **Third-party skills are pinned to release tags** in the repo-owned
+  `packages` key of `pi/settings.json`, as git sources pi clones into
+  `~/.pi/agent/git/github.com/<owner>/<repo>` and installs at its next start
+  (or `pi update --extensions`). superpowers is a real pi package (its
+  extension injects `using-superpowers` and maps Claude tool names to pi's).
+  mattpocock/skills has no pi manifest, so the package entry filters it to
+  `skills/engineering/*` and `skills/productivity/*` -- exactly the Claude
+  plugin's set; unfiltered it also loads its in-progress, misc and
+  Claude-Code-only skills
+- **impeccable is vendored, not a package.** Its pi skill and design hook live
+  under `.pi/`, which package discovery never reads, and a full clone is 1.2 GB
+  (990 MB of history). `pi/vendor` pins a tag and `script/pi-vendor` (`just
+  pi::vendor`) keeps a shallow, blobless, sparse checkout of just `.pi/` at
+  `~/.pi/agent/vendor/impeccable` (4 MB); the `skills`/`extensions` keys in
+  `pi/settings.json` point pi at it (user-settings paths resolve from the agent
+  dir). It compares checkouts by commit, because impeccable tags one commit
+  `skill-v*` and `cli-v*` at once. It never deletes: a stale or foreign
+  directory is reported. Tests: `script/tests/pi-vendor.test.sh`
+- **Pins move only through `script/pi-pins`**, which offers the newest
+  published, non-prerelease GitHub release in the pin's tag family
+  (`skill-v*` never jumps to `cli-v*`) that is at least 7 days old
+  (`PI_PINS_DELAY_DAYS`), and never moves a pin backwards. The repo-scoped
+  `bumping-pi-pins` skill wraps it with a release-note and extension-diff
+  review, a mattpocock filter check against its `.claude-plugin/plugin.json`,
+  and a `just pi::skills` before/after comparison. Tests:
+  `script/tests/pi-pins.test.sh`. The Claude Code copies of the same skills come
+  from plugin marketplaces and are not pinned
+- `just pi::skills` asks a headless `pi --mode rpc` for `get_commands`; pi
+  answers before it notices stdin closed, so it needs no sleep. It runs from
+  `/` so a project's `.pi`/`.agents` skills don't leak into the list. The
+  global gitignore ignores `/.pi/`, so a test that commits a `.pi/` fixture
+  needs `-c core.excludesFile=/dev/null`
+- **Ian's own dev skills are shared, not copied.** One source stays in
+  `home/dot_claude/skills/`; the repo-owned `skills` key in `pi/settings.json`
+  points pi at the deployed `~/.claude/skills/<name>` for `coordinator`,
+  `dependabot`, `merge`, `open-pr`, `rebase`, `spec-review`, `watch-pr` and
+  `worktree`. The journal, briefing, work and VLN skills stay off the list.
+  Skills are written to run in both: pi ignores `allowed-tools`, `context`,
+  `agent` and `argument-hint` without warning, but **does not substitute
+  `$ARGUMENTS`** (only its prompt templates do; a skill's arguments arrive as
+  text after it), so each skill that reads arguments says so. Where the two
+  differ the skill names both (`watch-pr`'s waiter, `(via Claude)`/`(via pi)`,
+  `spec-review`'s fresh context)
+- **This repo's own skills** reach pi through `.agents/skills/` at the repo
+  root, which pi discovers once the project is trusted: one symlink per dev
+  skill into `.claude/skills/` (`bumping-pi-pins`, `managing-nvim-plugins`),
+  so `morning-feedback` stays Claude-only. pi follows per-skill and
+  whole-directory symlinks alike
+- **Three extensions of our own** deploy to `~/.pi/agent/extensions/`:
+  - `herdr-subagent` registers a `subagent` tool (the name superpowers'
+    subagent workflows look for). In herdr each task becomes a pi in a pane
+    beside the caller (first to the right, the rest stacked under it), started
+    with `herdr agent start --kind pi` and prompted with a brief file that asks
+    for a report file; the tool returns the report and closes the pane, or
+    keeps the pane and returns its screen when the agent is `blocked` or wrote
+    no report. `background: true` returns once the agent is prompted (the PR
+    watcher). Outside herdr it runs `pi -p --no-session` instead. A prompt
+    that finishes inside herdr's five-second activity window comes back
+    `agent_prompt_stalled`, which is read as settled, not failed. Logic in
+    `core.ts` (no pi imports, erasable TypeScript only); tests:
+    `script/tests/pi-extensions.test.sh`, node's test runner against a
+    fake herdr and pi, skipped on a node without type stripping
+  - `herdr-context` adds the pane IDs and `~/.pi/agent/herdr-context.md` (the
+    shared policy, pi's render) as a `herdr_context` system-prompt section
+    inside herdr, and registers nothing outside it. A section rather than a
+    replaced prompt, so pi's prompt cache holds
+  - `herdr-status` gives pi Claude's STATUS.md sidebar: after a successful
+    `write`/`edit` of a `STATUS.md` it runs the deployed
+    `~/.claude/hooks/herdr-status.sh` with the same JSON on stdin and
+    `HERDR_STATUS_AGENT=pi`, so the hook stays the one implementation.
+    Inside herdr only
+- `herdr integration install pi` (herdr's state-reporting extension,
+  `~/.pi/agent/extensions/herdr-agent-state.ts`) is machine-local and run by
+  hand per machine, like claude's; `just doctor` warns when it is missing,
+  and when a skill `pi/settings.json` shares from `~/.claude/skills` is absent.
+  The subagent tool's waits depend on herdr seeing pi's working/idle state
+- Global instructions: `~/.pi/agent/AGENTS.md`, rendered from the same template
+  as `~/.claude/CLAUDE.md` (see Claude Configuration)
 
 ## Rust Configuration
 

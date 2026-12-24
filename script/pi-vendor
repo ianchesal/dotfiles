@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+#
+# pi-vendor -- check out the pinned slice of each repo in pi/vendor into
+# ${PI_CODING_AGENT_DIR:-~/.pi/agent}/vendor/<name>.
+#
+# Each entry is a shallow (--depth 1), blobless, sparse clone of exactly one
+# tag, so only the named path is ever on disk. A checkout already at its pinned
+# tag is left alone; one at another tag is fetched and moved; a directory that
+# is not a git checkout of the expected repo is refused, never replaced. Entries
+# no longer listed are reported, not deleted.
+#
+#   pi-vendor            sync every entry
+#   pi-vendor --check    report drift only, change nothing (exit 1 on drift)
+#
+# Seams for tests: PI_VENDOR_LIST (default <repo>/pi/vendor), PI_CODING_AGENT_DIR,
+# GIT_BIN.
+
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+list=${PI_VENDOR_LIST:-$here/../pi/vendor}
+dest=${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/vendor
+git=${GIT_BIN:-git}
+
+check_only=0
+case "${1:-}" in
+  --check) check_only=1 ;;
+  '') ;;
+  *)
+    echo 'usage: pi-vendor [--check]' >&2
+    exit 2
+    ;;
+esac
+
+[ -f "$list" ] || {
+  echo "pi-vendor: no list at $list" >&2
+  exit 1
+}
+
+# Whether checkout $1 has HEAD on tag $2. Compared by commit, not by name: one
+# commit can carry several tags (impeccable's skill-v* and cli-v* often do).
+on_tag() {
+  local want
+  want=$("$git" -C "$1" rev-parse -q --verify "refs/tags/$2^{commit}" 2>/dev/null) || return 1
+  [ "$want" = "$("$git" -C "$1" rev-parse HEAD)" ]
+}
+
+# A tag HEAD is on, for messages only.
+some_tag() {
+  "$git" -C "$1" describe --tags --exact-match HEAD 2>/dev/null || echo '?'
+}
+
+drift=0
+wanted=' '
+while read -r name url tag path rest; do
+  case "$name" in '' | '#'*) continue ;; esac
+  if [ -z "$path" ] || [ -n "$rest" ]; then
+    echo "pi-vendor: malformed line for '$name' in $list" >&2
+    exit 1
+  fi
+  wanted+="$name "
+  dir=$dest/$name
+  if [ -e "$dir" ]; then
+    if [ "$("$git" -C "$dir" config --get remote.origin.url 2>/dev/null || true)" != "$url" ]; then
+      echo "pi-vendor: $dir is not a checkout of $url -- move it aside by hand" >&2
+      exit 1
+    fi
+    if on_tag "$dir" "$tag"; then
+      echo "ok      $name $tag"
+      continue
+    fi
+    have=$(some_tag "$dir")
+    drift=1
+    if [ "$check_only" -eq 1 ]; then
+      echo "drift   $name $have -> $tag"
+      continue
+    fi
+    "$git" -C "$dir" fetch -q --depth 1 --filter=blob:none origin "refs/tags/$tag:refs/tags/$tag"
+    "$git" -C "$dir" sparse-checkout set "$path"
+    "$git" -C "$dir" -c advice.detachedHead=false checkout -q "refs/tags/$tag"
+    echo "moved   $name $have -> $tag"
+  else
+    drift=1
+    if [ "$check_only" -eq 1 ]; then
+      echo "missing $name $tag"
+      continue
+    fi
+    mkdir -p "$dest"
+    "$git" -c advice.detachedHead=false clone -q --depth 1 --branch "$tag" --filter=blob:none --sparse "$url" "$dir"
+    "$git" -C "$dir" sparse-checkout set "$path"
+    echo "added   $name $tag"
+  fi
+done <"$list"
+
+if [ -d "$dest" ]; then
+  for dir in "$dest"/*/; do
+    [ -d "$dir" ] || continue
+    name=$(basename "$dir")
+    case "$wanted" in *" $name "*) ;; *) echo "stale   $name (no longer in pi/vendor; delete $dir by hand)" ;; esac
+  done
+fi
+
+[ "$check_only" -eq 1 ] && [ "$drift" -eq 1 ] && exit 1
+exit 0

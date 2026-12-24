@@ -7,6 +7,8 @@ allowed-tools: Read, Bash, Glob, Grep
 
 **Arguments:** `$ARGUMENTS`
 
+In pi, which leaves `$ARGUMENTS` as written, the arguments are the text that follows this skill.
+
 Check the arguments for flags:
 
 - `--keep`, `-k` → merge, but keep the worktree, branch and herdr workspace

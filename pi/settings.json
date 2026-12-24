@@ -1,0 +1,34 @@
+{
+  "defaultProvider": "openrouter",
+  "defaultModel": "~google/gemini-neon-latest",
+  "enabledModels": [
+    "openrouter/~google/gemini-neon-latest",
+    "openrouter/~anthropic/claude-sonnet-latest",
+    "openrouter/~openai/gpt-sol-latest",
+    "openrouter/~moonshotai/kimi-latest"
+  ],
+  "packages": [
+    "git:github.com/obra/superpowers@v7.1.0",
+    {
+      "source": "git:github.com/mattpocock/skills@v1.3.2",
+      "skills": [
+        "skills/engineering/*",
+        "skills/productivity/*"
+      ]
+    }
+  ],
+  "skills": [
+    "vendor/impeccable/.pi/skills/impeccable",
+    "~/.claude/skills/coordinator",
+    "~/.claude/skills/dependabot",
+    "~/.claude/skills/merge",
+    "~/.claude/skills/open-pr",
+    "~/.claude/skills/rebase",
+    "~/.claude/skills/spec-review",
+    "~/.claude/skills/watch-pr",
+    "~/.claude/skills/worktree"
+  ],
+  "extensions": [
+    "vendor/impeccable/.pi/extensions/impeccable-design-hook"
+  ]
+}

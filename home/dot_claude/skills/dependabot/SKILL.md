@@ -9,6 +9,8 @@ allowed-tools: Read, Bash, Glob, Grep
 
 **Arguments:** `$ARGUMENTS`
 
+In pi, which leaves `$ARGUMENTS` as written, the arguments are the text that follows this skill.
+
 Drain every open Dependabot PR on the current repo: approve and merge the
 green ones, get Dependabot to rebase the conflicted or out-of-date ones and
 **wait for those rebases to land and merge**, and close the ones that need a

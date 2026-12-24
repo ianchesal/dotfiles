@@ -18,6 +18,13 @@ set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 # The link is machine-local and untracked: it bakes in a brew prefix that differs
 # between macOS (/opt/homebrew) and Linux (/home/linuxbrew/.linuxbrew).
 #
+# pi is for personal machines only: it runs on a personal OpenRouter key
+# (OPENROUTER_API_KEY, exported from ~/.secrets). Every recipe that installs or configures it goes through
+# _personal, which refuses on a work machine (~/.work_machine) or the cloud
+# workstation (/etc/workstation-startup.d) -- the same test home/.chezmoiignore
+# uses to keep ~/.pi off those boxes. update no-ops there instead, so the `just
+# update` fan-out stays green.
+#
 # Homebrew lives outside the environment a task runner inherits on some boxes,
 # so link-node re-resolves it explicitly rather than trusting `command -v` --
 # the same belt-and-braces lookup rust.just does for rustup.
@@ -30,8 +37,8 @@ pi_node_link := "${XDG_DATA_HOME:-$HOME/.local/share}/pi-node/current"
 # refuses to replace a pi it doesn't own, so install clears it out of the way.
 old_wrapper := "$HOME/.local/bin/pi"
 
-# Install pi with its own installer, running on Homebrew's node
-install: link-node
+# Install pi with its own installer, running on Homebrew's node (personal machines only)
+install: _personal link-node vendor
     #!/usr/bin/env bash
     set -euo pipefail
     if [ -f "{{ old_wrapper }}" ] && [ ! -L "{{ old_wrapper }}" ]; then
@@ -49,6 +56,36 @@ install: link-node
     # The installer runs node and npm off PATH; put brew's first so pi is
     # installed by the same node it will run on.
     PATH="{{ pi_node_link }}/bin:$PATH" sh -c "$installer"
+
+# Refuse unless this is a personal machine
+_personal:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ -f "$HOME/.work_machine" ] || [ -d /etc/workstation-startup.d ]; then
+      printf '\033[31m%s\033[0m\n' 'pi is for personal machines only -- this is a work machine or the cloud workstation'
+      exit 1
+    fi
+
+# Check out the pinned slice of each repo in pi/vendor under ~/.pi/agent/vendor
+vendor: _personal
+    @"$REPO/script/pi-vendor"
+
+# Show which third-party pi pins have a release at least 7 days old to move to
+outdated:
+    @"$REPO/script/pi-pins" outdated
+
+# List the skills pi loads, and where each comes from (asks a headless pi over RPC)
+skills:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # get_commands is answered before pi sees stdin close, so no sleep is needed.
+    # Run from / so no project's .pi or .agents skills leak into the list.
+    cd /
+    echo '{"id":"cmds","type":"get_commands"}' |
+      timeout 60 "{{ pi_launcher }}" --mode rpc 2>/dev/null |
+      jq -r --arg home "$HOME" 'select(.id == "cmds") | .data.commands[] | select(.source == "skill")
+        | [.name, (.sourceInfo.path | sub("^" + $home; "~") | sub("/SKILL.md$"; ""))] | @tsv' |
+      sort | column -t -s $'\t'
 
 # Point pi's node hook at Homebrew's node, so no .tool-versions picks pi's interpreter
 link-node:
@@ -86,6 +123,10 @@ link-node:
 update:
     #!/usr/bin/env bash
     set -euo pipefail
+    if [ -f "$HOME/.work_machine" ] || [ -d /etc/workstation-startup.d ]; then
+      printf '\033[33m%s\033[0m\n' 'No updates to pi performed -- pi is for personal machines only'
+      exit 0
+    fi
     if [ ! -x "{{ pi_launcher }}" ]; then
       if [ -f "{{ old_wrapper }}" ] && [ ! -L "{{ old_wrapper }}" ]; then
         printf '\033[31m%s\033[0m\n' "No updates to pi performed -- pi is on the old npm-prefix layout (just pi::install)"
@@ -98,6 +139,8 @@ update:
     # and runs, just on asdf's per-directory node.
     {{ just_executable() }} --justfile "$REPO/justfile" pi::link-node ||
       printf '\033[33m%s\033[0m\n' "pi left on asdf's node -- see above"
+    {{ just_executable() }} --justfile "$REPO/justfile" pi::vendor ||
+      printf '\033[33m%s\033[0m\n' "pi's vendored skills not synced -- see above"
     printf '\033[32m%s\033[0m\n' 'Update: pi and its extensions'
     # stdin is closed so an unattended `just update` cannot stall on a prompt, and
     # --no-approve keeps this repo's own .pi/ settings out of a global update.

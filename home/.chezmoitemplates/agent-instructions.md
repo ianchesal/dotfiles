@@ -1,3 +1,9 @@
+{{- /*
+  Global instructions shared by Claude Code (~/.claude/CLAUDE.md) and pi
+  (~/.pi/agent/AGENTS.md). The caller passes (dict "agent" "claude"|"pi"); sections
+  only one agent can act on sit behind `if eq .agent ...`. Edit here, not in the
+  deployed files: chezmoi overwrites both on the next apply.
+*/ -}}
 # Workflow Management
 
 ## Communication Style
@@ -31,6 +37,7 @@ STATUS.md is globally gitignored; never commit it or force-add it. Format:
 **Gotchas:** anything I'd need to know to pick this up cold
 ```
 
+{{ if eq .agent "claude" -}}
 ## Handing off tasks to me
 Use this when a step needs access only my work MacBook has: gcloud commands
 that need elevated permissions not available from my workstation, browser-based
@@ -66,11 +73,18 @@ To hand off:
    Once you've read the result and no longer need the folder, delete
    `~/src/handoff/<task>/` so its output doesn't keep syncing.
 
+{{ end -}}
 ## PRs you open
+{{ if eq .agent "claude" -}}
 - When you open a PR in any repo, start the `watch-pr` skill in the same turn, whether the PR came from
   `open-pr`, a bare `gh pr create` or anything else. Don't ask first and don't wait to be told
+{{ else -}}
+- When you open a PR in any repo, start watching it in the same turn with the `watch-pr` skill: call the
+  `subagent` tool with `background: true`, name `watch-pr-<number>` and task `/skill:watch-pr <PR URL>`, so the
+  watch runs as its own pi in a herdr pane. Don't ask first and don't wait to be told
+{{ end -}}
 - This is my standing OK, for that PR only, to commit and push fixes to its branch, re-run failed CI jobs, reply on
-  its review threads under my account (every reply ends with `(via Claude)`) and resolve bot threads you fixed. It
+  its review threads under my account (every reply ends with `(via {{ if eq .agent "claude" }}Claude{{ else }}pi{{ end }})`) and resolve bot threads you fixed. It
   never covers merging, closing or approving it, or rewriting pushed history
 - Watch until it's merged or closed. Disagreements with human reviewers, questions aimed at me, design or scope
   changes, merge conflicts and checks that keep failing come to me before anything is posted or pushed
@@ -100,12 +114,13 @@ To hand off:
   or misconfigured, confirm the claim directly against the source of truth. A summary field, a search result or an
   inference from a proxy value is not proof. People act on these posts, and a false finding sends them investigating
   things that are fine. If you can't verify a claim, label it unverified in the post itself
+{{ if eq .agent "claude" -}}
 - Datadog example (INC-1861, 2026-11-30): the monitor search returns `muted_until_ts` when *any* group is under a
   downtime, not only when the whole monitor is muted. Reporting nine monitors as "fully muted" from that field was
   wrong; only one was. Check real scopes with `v1 MonitorsApi.getMonitor({monitorId, withDowntimes: true})` →
   `matchingDowntimes[].scope` before calling a monitor muted. Likewise check a dashboard widget's aggregation
   (`sum:` vs `max:`) and look for duplicate series before trusting its number
-
+{{ end }}
 ## Editing Notes & Documents
 - When the user provides a name, company, or proper noun, verify spelling against existing context (prior notes, calendar entries) before propagating it across a document
 

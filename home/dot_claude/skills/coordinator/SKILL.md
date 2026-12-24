@@ -15,8 +15,8 @@ needs a herdr session and stop. Load the `herdr` skill for command details.
 
 ## Core Concepts
 
-- **Worktree agent**: a claude session running in its own git worktree and
-  branch, opened as its own herdr workspace
+- **Worktree agent**: a claude or pi session running in its own git worktree
+  and branch, opened as its own herdr workspace
 - **Handle**: the herdr agent name, derived from the branch (lowercased, `/`
   and other odd characters turned into `-`, at most 32 chars). The dispatch
   script prints it. Every `herdr agent` command takes it
@@ -71,7 +71,13 @@ without stealing focus, starts claude with the prompt file as its first message,
 and prints `agent <handle> in pane <id>`. It records the base branch for
 `/merge`. If it says claude is waiting at a startup prompt (folder trust on a
 new path), the task is queued behind that dialog: tell the user which agent
-needs them, and don't answer it yourself.
+needs them, and don't answer it yourself. For pi the startup prompt is project
+trust.
+
+**Agent kind.** Start the same kind of agent you are: claude from Claude Code,
+pi from pi, by putting `AGENT_KIND=pi` in front of the command. Ian can ask for
+the other kind. A pi worktree agent runs skills as `/skill:<name>`, so tell it
+`/skill:merge` where this skill says `/merge`.
 
 ### Monitor Status
 
@@ -114,8 +120,9 @@ wait_any() {
 wait_any auth-module api-tests docs-update
 ```
 
-Keep each wait under the Bash tool's 10-minute limit and loop: a timeout only
-means "still working", not failure. `gone` means the agent's claude exited:
+Keep each wait under the Bash tool's 10-minute limit (Claude Code; pi's bash
+has no default limit) and loop: a timeout only
+means "still working", not failure. `gone` means the agent's claude or pi exited:
 after a `/merge` that is expected (see Merge & Cleanup); otherwise read the pane
 with `herdr pane read` on its last pane ID and report it to the user.
 

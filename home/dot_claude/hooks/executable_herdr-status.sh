@@ -16,9 +16,13 @@
 # any other file, it does nothing. It must never fail the tool call: every
 # error path exits 0.
 #
-# Seams for script/tests/herdr-claude-hooks.test.sh:
-#   HERDR_BIN        -- herdr executable (default: $HERDR_BIN_PATH, else herdr on PATH)
-#   HERDR_STATUS_DIR -- where the last-notified cache lives (default: $TMPDIR)
+# pi runs this hook too, through its herdr-status extension, which passes the
+# same JSON on stdin and HERDR_STATUS_AGENT=pi.
+#
+# Inputs (also seams for script/tests/herdr-claude-hooks.test.sh):
+#   HERDR_BIN          -- herdr executable (default: $HERDR_BIN_PATH, else herdr on PATH)
+#   HERDR_STATUS_DIR   -- where the last-notified cache lives (default: $TMPDIR)
+#   HERDR_STATUS_AGENT -- the agent writing STATUS.md: claude (default) or pi
 
 set -uo pipefail
 
@@ -50,7 +54,9 @@ waiting=$(field 'Waiting on me')
 short=$waiting
 [ "${#short}" -le 48 ] || short="${short:0:47}…"
 
-meta=(pane report-metadata "$pane" --source claude-status --agent claude)
+agent=${HERDR_STATUS_AGENT:-claude}
+case $agent in claude | pi) ;; *) exit 0 ;; esac
+meta=(pane report-metadata "$pane" --source "$agent-status" --agent "$agent")
 if [ -n "$task" ]; then meta+=(--title "$task"); else meta+=(--clear-title); fi
 if [ "$state" = blocked ]; then
   meta+=(--state-label "done=blocked: $short" --state-label "idle=blocked: $short")

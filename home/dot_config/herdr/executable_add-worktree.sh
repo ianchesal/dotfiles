@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Make a git worktree for a branch, open it as a herdr workspace and start
-# claude in it.
+# claude (or pi, with AGENT_KIND=pi) in it.
 #
 # Bound in config.toml as a popup, so it runs in the focused pane's directory.
 # Works from the repo or any of its worktrees: herdr only creates worktrees from
@@ -33,6 +33,8 @@
 #   NO_FOCUS    -- 1 leaves focus where it is instead of jumping to the new workspace
 #   LABEL       -- name for the new workspace (default: herdr's own; fix-vuln passes VLN-NNNNN)
 #   SHELL       -- the shell asked whether claude-oracle exists (tests point it at a fake)
+#   AGENT_KIND  -- claude (default) or pi. pi gets the same first message, no
+#                  claude flags, and no claude-oracle (pi is personal-machine only)
 
 set -euo pipefail
 
@@ -69,15 +71,15 @@ has_claude_oracle() {
   "${SHELL:-sh}" -ic 'command -v claude-oracle' </dev/null >/dev/null 2>&1
 }
 
-# Wait for herdr to detect a claude in $pane and name it $agent. $1 labels the
-# program in errors. Used after claude-oracle is typed in, and after `agent
+# Wait for herdr to detect a $2 agent (default claude) in $pane and name it
+# $agent. $1 labels the program in errors. Used after claude-oracle is typed in, and after `agent
 # start` times out: it gives up on a claude that is slow to become ready (30s by
 # default) and drops the name, though claude carries on starting unnamed and the
 # coordinator skill can't address it (herdr 0.9.5).
-name_detected_claude() {
-  local what=$1 out deadline
+name_detected() {
+  local what=$1 kind=${2:-claude} out deadline
   deadline=$((SECONDS + 30))
-  until out=$("$herdr" agent get "$pane" 2>&1) && [ "$(jq -r '.result.agent.agent' <<<"$out")" = claude ]; do
+  until out=$("$herdr" agent get "$pane" 2>&1) && [ "$(jq -r '.result.agent.agent' <<<"$out")" = "$kind" ]; do
     [ "$SECONDS" -lt "$deadline" ] || fail "worktree is open but $what did not start in pane $pane"
     sleep 0.5
   done
@@ -98,7 +100,7 @@ start_claude_oracle() {
   for arg in "${claude_args[@]}"; do cmd+=" $(printf '%q' "$arg")"; done
   out=$("$herdr" pane run "$pane" "$cmd" 2>&1) ||
     fail "worktree is open but claude-oracle could not be run: $out"
-  name_detected_claude claude-oracle
+  name_detected claude-oracle
 
   out=$("$herdr" agent wait "$agent" --until idle --until 'done' --until blocked --until working --timeout 30000 2>&1) ||
     fail "claude-oracle started in pane $pane but never became ready: $out"
@@ -134,11 +136,28 @@ if [ -n "$recorded" ] && ! git -C "$root" config --get "branch.$branch.herdr-bas
   git -C "$root" config "branch.$branch.herdr-base" "$recorded" || true
 fi
 
+kind=${AGENT_KIND:-claude}
+case $kind in
+  claude | pi) ;;
+  *) fail "AGENT_KIND must be claude or pi, not $kind" ;;
+esac
+
 agent=$(agent_name "$branch")
 claude_args=(--permission-mode auto)
 [ -n "${PROMPT_FILE:-}" ] && claude_args+=("Read the task in $PROMPT_FILE and carry it out.")
 
-if has_claude_oracle; then
+if [ "$kind" = pi ]; then
+  pi_args=()
+  [ -n "${PROMPT_FILE:-}" ] && pi_args+=("Read the task in $PROMPT_FILE and carry it out.")
+  echo 'Starting pi...'
+  out=$("$herdr" agent start "$agent" --kind pi --pane "$pane" ${pi_args[@]+-- "${pi_args[@]}"} 2>&1) || {
+    case $(jq -r '.error.code // empty' <<<"$out" 2>/dev/null) in
+      agent_not_ready) echo "pi is waiting at a startup prompt (project trust?) in pane $pane" ;;
+      timeout) name_detected pi pi ;;
+      *) fail "worktree is open but pi did not start: $out" ;;
+    esac
+  }
+elif has_claude_oracle; then
   echo 'Starting claude-oracle...'
   start_claude_oracle
 else
@@ -146,7 +165,7 @@ else
   out=$("$herdr" agent start "$agent" --kind claude --pane "$pane" -- "${claude_args[@]}" 2>&1) || {
     case $(jq -r '.error.code // empty' <<<"$out" 2>/dev/null) in
       agent_not_ready) echo "claude is waiting at a startup prompt (folder trust?) in pane $pane" ;;
-      timeout) name_detected_claude claude ;;
+      timeout) name_detected claude ;;
       *) fail "worktree is open but claude did not start: $out" ;;
     esac
   }
