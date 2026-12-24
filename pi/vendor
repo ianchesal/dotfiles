@@ -1,0 +1,12 @@
+# Repos pi needs only a slice of, fetched by `just pi::vendor` (script/pi-vendor)
+# as a shallow, sparse checkout of one tag into ~/.pi/agent/vendor/<name>, and
+# loaded through the `skills`/`extensions` paths in pi/settings.json.
+#
+# Use this only when a repo is not a usable pi package: impeccable keeps its pi
+# skill and hook under .pi/, which pi's package discovery never reads, and a full
+# clone of it is 1.2 GB. Anything that is a pi package goes in "packages" instead.
+#
+# Format: <name> <git url> <tag> <path to check out>
+# Tags move only through script/pi-pins (the 7-day release delay).
+
+impeccable https://github.com/pbakaus/impeccable skill-v4.13.20 .pi

@@ -195,6 +195,9 @@ This file provides guidance to AI agents working on this repository.
 - Move a live `~/.claude/settings.json` off the workmux hooks and onto the herdr pair, showing the diff and asking first: `just claude::herdr-hooks` (`FORCE=1` skips the prompt)
 - Install or refresh herdr's agent skill for Claude Code (`~/.claude/skills/herdr`, regenerated from `herdr --skill`): `just herdr::skill` (also runs in the `update` fan-out)
 - Install pi with pi.dev's installer (on demand, never automatic, personal machines only): `just pi::install`
+- Check out pi's vendored skill slices (`pi/vendor`) under `~/.pi/agent/vendor`: `just pi::vendor` (also run by `pi::install` and `pi::update`)
+- List the skills pi loads and where each comes from: `just pi::skills`
+- Show which third-party pi pins have a release at least 7 days old: `just pi::outdated` (moving them is the repo `bumping-pi-pins` skill, driving `script/pi-pins bump`)
 - Update pi and its extensions: `just pi::update` (also runs in the `update` fan-out, so `dfu` covers it)
 - Pin pi to Homebrew's node: `just pi::link-node` (also run by `pi::install` and `pi::update`)
 - Pull `~/.ssh/config.d` host blocks from 1Password: `just ssh::sync` (also runs in the `update` fan-out)
@@ -931,6 +934,38 @@ This file provides guidance to AI agents working on this repository.
   change made to an owned key inside pi (`/settings`, `/scoped-models`) is
   reverted on the next apply; change it here. Tests:
   `script/tests/pi-config.test.sh`
+- **Third-party skills are pinned to release tags** in the repo-owned
+  `packages` key of `pi/settings.json`, as git sources pi clones into
+  `~/.pi/agent/git/github.com/<owner>/<repo>` and installs at its next start
+  (or `pi update --extensions`). superpowers is a real pi package (its
+  extension injects `using-superpowers` and maps Claude tool names to pi's).
+  mattpocock/skills has no pi manifest, so the package entry filters it to
+  `skills/engineering/*` and `skills/productivity/*` -- exactly the Claude
+  plugin's set; unfiltered it also loads its in-progress, misc and
+  Claude-Code-only skills
+- **impeccable is vendored, not a package.** Its pi skill and design hook live
+  under `.pi/`, which package discovery never reads, and a full clone is 1.2 GB
+  (990 MB of history). `pi/vendor` pins a tag and `script/pi-vendor` (`just
+  pi::vendor`) keeps a shallow, blobless, sparse checkout of just `.pi/` at
+  `~/.pi/agent/vendor/impeccable` (4 MB); the `skills`/`extensions` keys in
+  `pi/settings.json` point pi at it (user-settings paths resolve from the agent
+  dir). It compares checkouts by commit, because impeccable tags one commit
+  `skill-v*` and `cli-v*` at once. It never deletes: a stale or foreign
+  directory is reported. Tests: `script/tests/pi-vendor.test.sh`
+- **Pins move only through `script/pi-pins`**, which offers the newest
+  published, non-prerelease GitHub release in the pin's tag family
+  (`skill-v*` never jumps to `cli-v*`) that is at least 7 days old
+  (`PI_PINS_DELAY_DAYS`), and never moves a pin backwards. The repo-scoped
+  `bumping-pi-pins` skill wraps it with a release-note and extension-diff
+  review, a mattpocock filter check against its `.claude-plugin/plugin.json`,
+  and a `just pi::skills` before/after comparison. Tests:
+  `script/tests/pi-pins.test.sh`. The Claude Code copies of the same skills come
+  from plugin marketplaces and are not pinned
+- `just pi::skills` asks a headless `pi --mode rpc` for `get_commands`; pi
+  answers before it notices stdin closed, so it needs no sleep. It runs from
+  `/` so a project's `.pi`/`.agents` skills don't leak into the list. The
+  global gitignore ignores `/.pi/`, so a test that commits a `.pi/` fixture
+  needs `-c core.excludesFile=/dev/null`
 - Global instructions: `~/.pi/agent/AGENTS.md`, rendered from the same template
   as `~/.claude/CLAUDE.md` (see Claude Configuration)
 

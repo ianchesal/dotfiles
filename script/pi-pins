@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+#
+# pi-pins -- move the third-party pi pins forward, but only to releases that
+# have been out at least PI_PINS_DELAY_DAYS (default 7) days.
+#
+# Pins live in two places:
+#   pi/settings.json  "packages": git:github.com/<owner>/<repo>@<tag>, as a
+#                     string or as an object's "source"
+#   pi/vendor         <name> https://github.com/<owner>/<repo> <tag> <path>
+#
+# A candidate is the newest published, non-draft, non-prerelease GitHub release
+# that shares the pinned tag's prefix (impeccable tags skill-v*, cli-v*, ... from
+# one repo, so skill-v4.13.20 only ever moves to another skill-v*), sorts as a
+# higher version, and is at least the delay old. Pins never move backwards.
+#
+#   pi-pins outdated        one line per pin: current, candidate, newest
+#   pi-pins bump [pin...]   rewrite the pins to their candidates (all, or the
+#                           named ones: owner/repo, or a pi/vendor name)
+#
+# Seams for tests: GH_BIN, PI_PINS_DIR (default <repo>/pi), PI_PINS_NOW (epoch
+# seconds), PI_PINS_DELAY_DAYS.
+
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+dir=${PI_PINS_DIR:-$here/../pi}
+settings=$dir/settings.json
+vendor=$dir/vendor
+gh=${GH_BIN:-gh}
+now=${PI_PINS_NOW:-$(date +%s)}
+delay_days=${PI_PINS_DELAY_DAYS:-7}
+cutoff=$((now - delay_days * 86400))
+
+die() {
+  printf 'pi-pins: %s\n' "$1" >&2
+  exit 1
+}
+
+command -v jq >/dev/null 2>&1 || die 'jq is required'
+[ -f "$settings" ] || die "no $settings"
+
+# Every pin as "<kind> <id> <owner/repo> <tag>": kind is package or vendor, id is
+# what `bump` accepts.
+pins() {
+  jq -r '.packages // [] | .[] | (if type == "object" then .source else . end)
+    | select(startswith("git:github.com/")) | ltrimstr("git:github.com/")
+    | select(contains("@")) | split("@") | "package \(.[0]) \(.[0]) \(.[1])"' "$settings"
+  [ -f "$vendor" ] || return 0
+  local name url tag rest
+  while read -r name url tag rest; do
+    case "$name" in '' | '#'*) continue ;; esac
+    case "$url" in
+      https://github.com/*) ;;
+      *) die "vendor entry $name is not a github.com https URL" ;;
+    esac
+    url=${url#https://github.com/}
+    echo "vendor $name ${url%.git} $tag"
+  done <"$vendor"
+}
+
+prefix_of() { sed -E 's/[0-9].*$//' <<<"$1"; }
+
+# Releases of $1 sharing $2's prefix, newest version first, as
+# "<tag> <published epoch>".
+releases() {
+  local repo=$1 prefix
+  prefix=$(prefix_of "$2")
+  "$gh" api --paginate "repos/$repo/releases?per_page=100" \
+    --jq '.[] | select(.draft | not) | select(.prerelease | not) | select(.published_at != null)
+      | "\(.tag_name) \(.published_at | fromdateiso8601)"' |
+    while read -r t at; do
+      [ "$(prefix_of "$t")" = "$prefix" ] || continue
+      printf '%s %s %s\n' "${t#"$prefix"}" "$t" "$at"
+    done | sort -rV -k1,1 | cut -d' ' -f2-
+}
+
+# Is version tag $1 newer than $2? (same prefix assumed)
+newer() {
+  local p a b
+  p=$(prefix_of "$2")
+  a=${1#"$p"}
+  b=${2#"$p"}
+  [ "$a" != "$b" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -1)" = "$a" ]
+}
+
+age() { echo "$(((now - $1) / 86400))d"; }
+
+# "<candidate|-> <newest tag> <newest age>" for one pin.
+assess() {
+  local repo=$1 tag=$2 rel newest='' newest_at='' cand=-
+  rel=$(releases "$repo" "$tag")
+  [ -n "$rel" ] || {
+    echo "- - -"
+    return
+  }
+  read -r newest newest_at <<<"$(head -1 <<<"$rel")"
+  while read -r t at; do
+    newer "$t" "$tag" || break
+    if [ "$at" -le "$cutoff" ]; then
+      cand=$t
+      break
+    fi
+  done <<<"$rel"
+  echo "$cand $newest $(age "$newest_at")"
+}
+
+cmd_outdated() {
+  local kind id repo tag cand newest newest_age
+  printf '%-22s %-18s %-18s %s\n' PIN CURRENT "CANDIDATE (>=${delay_days}d)" NEWEST
+  while read -r kind id repo tag; do
+    read -r cand newest newest_age <<<"$(assess "$repo" "$tag")"
+    [ "$cand" = - ] && cand="(none)"
+    printf '%-22s %-18s %-18s %s\n' "$id" "$tag" "$cand" "$newest ($newest_age old)"
+  done < <(pins)
+}
+
+cmd_bump() {
+  local want=" $* " kind id repo tag cand rest moved=0 tmp
+  tmp=$(mktemp)
+  # shellcheck disable=SC2064 # expand now: tmp is local
+  trap "rm -f '$tmp'" EXIT
+  while read -r kind id repo tag; do
+    [ "$#" -eq 0 ] || case "$want" in *" $id "*) ;; *) continue ;; esac
+    read -r cand rest <<<"$(assess "$repo" "$tag")"
+    [ "$cand" != - ] || continue
+    if [ "$kind" = package ]; then
+      jq --indent 2 --arg old "git:github.com/$repo@$tag" --arg new "git:github.com/$repo@$cand" \
+        '.packages |= map(if . == $old then $new elif type == "object" and .source == $old then .source = $new else . end)' \
+        "$settings" >"$tmp"
+      cat "$tmp" >"$settings"
+    else
+      awk -v n="$id" -v t="$cand" '$1 == n && NF == 4 { $3 = t } { print }' "$vendor" >"$tmp"
+      cat "$tmp" >"$vendor"
+    fi
+    echo "bumped  $id $tag -> $cand"
+    moved=$((moved + 1))
+  done < <(pins)
+  [ "$moved" -gt 0 ] || echo 'nothing to bump'
+}
+
+case "${1:-}" in
+  outdated) cmd_outdated ;;
+  bump)
+    shift
+    cmd_bump "$@"
+    ;;
+  *) die 'usage: pi-pins outdated | pi-pins bump [pin...]' ;;
+esac

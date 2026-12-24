@@ -6,5 +6,21 @@
     "openrouter/~anthropic/claude-sonnet-latest",
     "openrouter/~openai/gpt-sol-latest",
     "openrouter/~moonshotai/kimi-latest"
+  ],
+  "packages": [
+    "git:github.com/obra/superpowers@v7.1.0",
+    {
+      "source": "git:github.com/mattpocock/skills@v1.3.2",
+      "skills": [
+        "skills/engineering/*",
+        "skills/productivity/*"
+      ]
+    }
+  ],
+  "skills": [
+    "vendor/impeccable/.pi/skills/impeccable"
+  ],
+  "extensions": [
+    "vendor/impeccable/.pi/extensions/impeccable-design-hook"
   ]
 }

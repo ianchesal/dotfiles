@@ -223,6 +223,12 @@ else
   else
     warn "OPENROUTER_API_KEY not found in ~/.secrets -- pi has no OpenRouter key"
   fi
+  # Read-only: --check never fetches or moves a checkout.
+  if vendor_drift=$("$repo/script/pi-vendor" --check 2>&1); then
+    ok "pi's vendored skills are at their pinned tags"
+  else
+    warn "pi's vendored skills drifted ($(grep -vE '^ok ' <<<"$vendor_drift" | tr -s ' ' | paste -sd ';' -)) -- 'just pi::vendor'"
+  fi
   if jq -e 'has("openrouter")' "$pi_auth" >/dev/null 2>&1; then
     warn "auth.json has an openrouter entry, which overrides OPENROUTER_API_KEY -- /logout openrouter in pi"
   fi
