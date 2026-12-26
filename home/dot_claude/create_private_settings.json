@@ -6,6 +6,9 @@
   "autoUpdatesChannel": "latest",
   "alwaysThinkingEnabled": true,
   "cleanupPeriodDays": 30,
+  "env": {
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
+  },
   "hooks": {
     "PostToolUse": [
       {

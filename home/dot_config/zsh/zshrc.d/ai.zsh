@@ -2,6 +2,9 @@
 
 ## Anthropic
 CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=true
+# No "How is Claude doing?" surveys. Also set in the settings.json seed; this
+# export reaches machines whose live settings.json predates that.
+export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
 
 # On a work machine (~/.work_machine), `claude` runs `claude-oracle` instead, so
 # sessions go through the Oracle gateway without having to remember the name.
