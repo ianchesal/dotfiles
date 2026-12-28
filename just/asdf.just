@@ -16,6 +16,7 @@ install:
     asdf plugin add ruby || true
     asdf plugin add nodejs || true
     asdf plugin add golang || true
+    asdf plugin add terraform || true
     asdf install ruby
     asdf install nodejs
     asdf install golang
