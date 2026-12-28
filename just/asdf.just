@@ -20,6 +20,7 @@ install:
     asdf install ruby
     asdf install nodejs
     asdf install golang
+    asdf install terraform
 
 # Uninstall tool versions older than the version in use (FORCE=1 skips the prompt)
 prune:
