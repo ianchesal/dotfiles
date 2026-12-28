@@ -32,8 +32,7 @@ local g = vim.g
 g.autoformat = true
 
 opt.autowrite = true -- Enable auto write
--- Only set clipboard if not in ssh, so the OSC 52 integration works.
-opt.clipboard = vim.env.SSH_CONNECTION and "" or "unnamedplus"
+opt.clipboard = "unnamedplus" -- Yanks go to the system clipboard (over OSC 52 in ssh, see below)
 opt.completeopt = "menu,menuone,noselect"
 opt.conceallevel = 2 -- Hide * markup for bold and italic, but not markers with substitutions
 opt.confirm = true -- Confirm to save changes before exiting modified buffer
@@ -110,8 +109,33 @@ opt.autoread = true
 opt.breakindent = true
 opt.visualbell = true
 
--- WSL Clipboard support
-if is_wsl then
+if vim.env.SSH_CONNECTION then
+  -- Over ssh the clipboard that matters is the client's, so yanks are sent to
+  -- the terminal as OSC 52, which herdr and tmux pass along. Pastes come from
+  -- nvim's own last yank: herdr never answers an OSC 52 read, so the stock
+  -- osc52.paste would stall on every `p`. Use the terminal's paste key for text
+  -- copied outside this nvim.
+  local osc52 = require("vim.ui.clipboard.osc52")
+  local last = { ["+"] = { { "" }, "v" }, ["*"] = { { "" }, "v" } }
+  local function copy(reg)
+    local send = osc52.copy(reg)
+    return function(lines, regtype)
+      last[reg] = { lines, regtype }
+      send(lines)
+    end
+  end
+  local function paste(reg)
+    return function()
+      return last[reg]
+    end
+  end
+  g.clipboard = {
+    name = "osc52-copy-only",
+    copy = { ["+"] = copy("+"), ["*"] = copy("*") },
+    paste = { ["+"] = paste("+"), ["*"] = paste("*") },
+  }
+elseif is_wsl then
+  -- WSL Clipboard support
   -- This is NeoVim's recommended way to solve clipboard sharing if you use WSL
   -- See: https://github.com/neovim/neovim/wiki/FAQ#how-to-use-the-windows-clipboard-from-wsl
   g.clipboard = {
