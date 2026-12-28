@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+#
+# Merge the repo-owned [default] section into an AWS config file.
+#
+# Usage: aws-config-default <home-dir> < live-config > new-config
+#
+# Run by chezmoi's modify_ entry for ~/.aws/config. Only the [default] section
+# belongs to the repo; every other section is machine-local (the repo is public,
+# and profiles name accounts and users) and passes through unchanged. A file with
+# no [default] gets one at the top. Merging an already merged file changes nothing.
+
+set -euo pipefail
+
+home_dir=${1:?usage: aws-config-default <home-dir>}
+
+# Through the environment, since awk -v would interpret backslashes in the path.
+HOME_DIR=$home_dir awk '
+  BEGIN {
+    managed = "[default]\n" \
+      "region = us-east-1\n" \
+      "credential_process = " ENVIRON["HOME_DIR"] "/bin/aws-1p \"Personal AWS Console\"\n"
+  }
+  # Blank lines and comments ending the old [default] may introduce the next
+  # section, so hold them until it is clear which side they are on.
+  /^[ \t]*\[/ {
+    body = body held
+    held = ""
+    in_default = ($0 ~ /^[ \t]*\[[ \t]*default[ \t]*\]/)
+    if (in_default) {
+      if (!placed) body = body managed
+      placed = 1
+      next
+    }
+  }
+  in_default {
+    if ($0 ~ /^[ \t]*([#;].*)?$/) held = held $0 "\n"
+    else held = ""
+    next
+  }
+  { body = body $0 "\n" }
+  END {
+    if (!placed) body = managed (body == "" ? "" : "\n") body
+    printf "%s%s", body, held
+  }
+'

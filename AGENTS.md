@@ -37,10 +37,11 @@ This file provides guidance to AI agents working on this repository.
   `symlink_agent.sock.tmpl` (macOS 1Password agent socket) and
   `dot_config/zsh/symlink_dot_zshenv.tmpl` (see Zsh Configuration)), `private_` (0700
   dirs / 0600 files: `private_dot_ssh`, `private_dot_ssh/private_config`,
-  `private_dot_1password`, `private_dot_aws/private_config.tmpl`, plus
+  `private_dot_1password`, `private_dot_aws/modify_private_config.tmpl`, plus
   `create_private_settings.json`) — it applies
   per entry, so a file inside a `private_` dir still needs its own prefix,
-  `modify_` (one entry, `dot_pi/agent/modify_settings.json.tmpl`: a script fed
+  `modify_` (two entries, `dot_pi/agent/modify_settings.json.tmpl` and
+  `private_dot_aws/modify_private_config.tmpl`: a script fed
   the live file on stdin whose stdout becomes the new file, for a file the app
   rewrites itself -- see Pi Configuration),
   `run_once_before_*` (one entry, the Brewfile bootstrap) and `run_once_after_*`
@@ -627,10 +628,15 @@ This file provides guidance to AI agents working on this repository.
 
 ## AWS Configuration
 
-- `home/private_dot_aws/private_config.tmpl` → `~/.aws/config` (0600). Personal
+- `home/private_dot_aws/modify_private_config.tmpl` → `~/.aws/config` (0600). Personal
   machines only: work machines and gcw keep their own `~/.aws` (SSO profiles),
   so `home/.chezmoiignore` skips it there, as it does `~/.ssh`
-- No access key is on disk. The `default` profile's `credential_process` runs
+- **The repo owns only the `[default]` section.** The `modify_` entry runs
+  `script/aws-config-default`, which replaces that section and passes every other
+  profile through untouched: profiles are machine-local, because this repo is
+  public and they name accounts and users. Never `chezmoi add` the file. Tests:
+  `script/tests/aws-config-default.test.sh`
+- `default` keeps no access key on disk. Its `credential_process` runs
   `~/bin/aws-1p` (`home/bin/executable_aws-1p`), which `op read`s the access key
   id and secret from a 1Password item (Private vault by default) and prints the
   JSON the AWS CLI expects. The path is templated from `.chezmoi.homeDir`

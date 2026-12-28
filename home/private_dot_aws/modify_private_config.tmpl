@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# chezmoi modify_ script for ~/.aws/config: the repo owns the [default] section
+# and leaves every other profile as it is on this machine. The logic lives in
+# script/aws-config-default; see its header.
+set -euo pipefail
+exec {{ joinPath .chezmoi.workingTree "script/aws-config-default" | quote }} {{ .chezmoi.homeDir | quote }}
