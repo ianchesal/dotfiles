@@ -51,3 +51,9 @@ export LESS="${LESS:--g -i -M -R -S -w -z-4}"
 if [[ -z "$LESSOPEN" ]] && (( $#commands[(i)lesspipe(|.sh)] )); then
   export LESSOPEN="| /usr/bin/env $commands[(i)lesspipe(|.sh)] %s 2>&-"
 fi
+
+### pi
+# Emit OSC 52 on clipboard writes even without SSH_CONNECTION/WT_SESSION, so
+# herdr's server (started from a non-interactive login shell) passes it to
+# `herdr agent start --kind pi` panes as well.
+export PI_CLIPBOARD_OSC52=1

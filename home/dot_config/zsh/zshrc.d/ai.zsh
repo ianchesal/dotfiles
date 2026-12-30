@@ -6,6 +6,14 @@ CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=true
 # export reaches machines whose live settings.json predates that.
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
 
+## Pi
+# Always emit OSC 52 on clipboard writes (drag-select in fullscreen mode, /copy,
+# Ctrl+X). Inside herdr, SSH_CONNECTION and WT_SESSION are absent, so without
+# this pi skips OSC 52 and select-to-copy never reaches the attached terminal.
+# Also exported in dot_zprofile so herdr's server (and direct `agent start`
+# panes) inherit it too.
+export PI_CLIPBOARD_OSC52=1
+
 # On a work machine (~/.work_machine), `claude` runs `claude-oracle` instead, so
 # sessions go through the Oracle gateway without having to remember the name.
 # claude-oracle is a function in the unmanaged ~/.zsh_local and itself calls
