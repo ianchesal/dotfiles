@@ -68,7 +68,9 @@ lint:
       home/dot_bashrc home/dot_bash_profile home/dot_config/bash/bashrc.sh \
       home/dot_config/bash/bashrc.d/*.bash \
       home/dot_claude/hooks/*.sh home/dot_claude/skills/*/executable_*.sh
-    python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' script/gen-claude-completions.py
+    python3 -c 'import ast, sys
+    for p in sys.argv[1:]:
+      ast.parse(open(p).read())' script/gen-claude-completions.py script/gen-pi-completions.py
     just --fmt --check --justfile "$REPO/justfile"
 
 # Run the shell script tests (no nvim required -- this is what CI runs)

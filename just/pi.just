@@ -56,6 +56,7 @@ install: _personal link-node vendor
     # The installer runs node and npm off PATH; put brew's first so pi is
     # installed by the same node it will run on.
     PATH="{{ pi_node_link }}/bin:$PATH" sh -c "$installer"
+    "$REPO/script/gen-pi-completions.py"
 
 # Refuse unless this is a personal machine
 _personal:
@@ -142,9 +143,20 @@ update:
     {{ just_executable() }} --justfile "$REPO/justfile" pi::vendor ||
       printf '\033[33m%s\033[0m\n' "pi's vendored skills not synced -- see above"
     printf '\033[32m%s\033[0m\n' 'Update: pi and its extensions'
+    old_version=$("{{ pi_launcher }}" --version 2>/dev/null || true)
     # stdin is closed so an unattended `just update` cannot stall on a prompt, and
     # --no-approve keeps this repo's own .pi/ settings out of a global update.
     "{{ pi_launcher }}" update --all --no-approve </dev/null
+    new_version=$("{{ pi_launcher }}" --version 2>/dev/null || true)
+    if [ "$old_version" != "$new_version" ]; then
+      printf '\033[33mpi updated %s -> %s, regenerating completions...\033[0m\n' "$old_version" "$new_version"
+      "$REPO/script/gen-pi-completions.py"
+    fi
+    "$REPO/script/gen-pi-completions.py" --if-missing
+
+# Regenerate ~/.config/zsh/completions/_pi from `pi --help`
+gen-completions:
+    @"$REPO/script/gen-pi-completions.py"
 
 # Remove pi installs that predate pi's own installer (one-shot)
 purge-legacy:
