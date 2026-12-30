@@ -1,0 +1,17 @@
+{
+  "$schema": "https://pi.dev/schemas/models.schema.json",
+  "providers": {
+    "openrouter": {
+      "modelOverrides": {
+        "moonshotai/kimi-k3.1-pro": {
+          "compat": {
+            "openRouterRouting": {
+              "only": ["tenstorrent"],
+              "allow_fallbacks": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

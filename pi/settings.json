@@ -5,7 +5,7 @@
     "openrouter/~google/gemini-neon-latest",
     "openrouter/~anthropic/claude-sonnet-latest",
     "openrouter/~openai/gpt-sol-latest",
-    "openrouter/~moonshotai/kimi-latest"
+    "openrouter/moonshotai/kimi-k3.1-pro"
   ],
   "packages": [
     "git:github.com/obra/superpowers@v7.1.0",
