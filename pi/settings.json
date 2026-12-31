@@ -10,6 +10,7 @@
     "openrouter/~openai/gpt-luna-latest",
     "openrouter/~deepseek/deepseek-flash-latest"
   ],
+  "theme": "tokyonight-night",
   "packages": [
     "git:github.com/obra/superpowers@v7.1.0",
     {
