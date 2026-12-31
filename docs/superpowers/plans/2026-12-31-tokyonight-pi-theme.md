@@ -33,6 +33,7 @@
 **Files:**
 - Create: `home/dot_pi/agent/themes/tokyonight-night.json`
 - Modify: `pi/settings.json`
+- Test: `script/tests/pi-theme.test.sh` and `script/tests/pi-theme.test.mjs` (direct pi schema/loader validation and negative controls)
 - Test: `script/tests/pi-config.test.sh` (existing regression suite; no changes required)
 
 **Interfaces:**
@@ -56,7 +57,7 @@ Assign every required schema role using variables:
 - General: `accent=blue`, `border=border`, `borderAccent=blue`, `borderMuted=panel`, `success=green`, `error=red`, `warning=yellow`, `muted=muted`, `dim=dim`, `text=text`, `thinkingText=muted`.
 - Selection/fullscreen: `selectedBg=selection`, `scrollbarTrack=panel`, `scrollbarThumb=dim`, `searchMatchBg=yellow`, `searchMatchText=dark`.
 - Messages: `userMessageBg=selection`, `userMessageText=text`, `customMessageBg=panel`, `customMessageText=muted`, `customMessageLabel=purple`.
-- Tools: all three tool backgrounds use `surface` for pending and `panel` for success/error; `toolTitle=text`, `toolOutput=muted`.
+- Tools: `toolPendingBg=dark`, `toolSuccessBg=surface`, and `toolErrorBg=selection` keep all states distinct; `toolTitle=text`, `toolOutput=muted`.
 - Markdown: `mdHeading=blue`, `mdLink=teal`, `mdLinkUrl=muted`, `mdCode=purple`, `mdCodeBlock=green`, borders/rules=`border`, quotes=`muted`, bullets=`purple`.
 - Diffs: added=`green`, removed=`red`, context=`muted`.
 - Syntax: comments=`dim`, keywords=`purple`, functions=`blue`, variables/types/operators=`cyan`, strings=`green`, numbers=`orange`, punctuation=`muted`.
@@ -65,11 +66,9 @@ Assign every required schema role using variables:
 
 - [x] **Step 3: Validate structure, palette, and pi loading**
 
-Run `jq -e` assertions for the theme name, appearance, exact export backgrounds, all 17 variables, and every required color role listed in the installed schema.
+Run `script/tests/pi-theme.test.sh`. It installs pi's real JSON validator, loads the source theme, rejects missing/additional/misspelled roles and missing/circular variable references in scratch variants, and asserts the exact palette, export backgrounds, and distinct tool-state surfaces. It skips only when node or the managed pi installation is unavailable.
 
-From `/`, send `{"type":"get_commands"}` to `pi --mode rpc --no-session --no-extensions --no-context-files --no-prompt-templates --theme <absolute-theme-path> --use-theme tokyonight-night`, with stdin closed after the request.
-
-Expected: a successful `get_commands` response, no schema/loader diagnostics, and all assertions pass.
+Expected: all direct-loader tests pass, including the negative controls.
 
 - [x] **Step 4: Enable the theme and run repository tests**
 
@@ -91,7 +90,7 @@ Run `chezmoi --source "$(git rev-parse --show-toplevel)" apply --recursive ~/.pi
 
 Verify that `~/.pi/agent/themes/tokyonight-night.json` is identical to the source theme and that `jq -r .theme ~/.pi/agent/settings.json` prints `tokyonight-night`. Repeat Step 3's pi loader check against the deployed theme.
 
-- [ ] **Step 7: Commit the implementation**
+- [x] **Step 7: Commit the implementation**
 
 ```bash
 git add home/dot_pi/agent/themes/tokyonight-night.json pi/settings.json docs/superpowers/plans/2026-12-31-tokyonight-pi-theme.md
