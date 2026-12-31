@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Make a git worktree for a branch, open it as a herdr workspace and start
-# claude (or pi, with AGENT_KIND=pi) in it.
+# claude on work machines or pi elsewhere (AGENT_KIND overrides the default).
 #
 # Bound in config.toml as a popup, so it runs in the focused pane's directory.
 # Works from the repo or any of its worktrees: herdr only creates worktrees from
@@ -33,8 +33,9 @@
 #   NO_FOCUS    -- 1 leaves focus where it is instead of jumping to the new workspace
 #   LABEL       -- name for the new workspace (default: herdr's own; fix-vuln passes VLN-NNNNN)
 #   SHELL       -- the shell asked whether claude-oracle exists (tests point it at a fake)
-#   AGENT_KIND  -- claude (default) or pi. pi gets the same first message, no
-#                  claude flags, and no claude-oracle (pi is personal-machine only)
+#   AGENT_KIND  -- claude or pi (default: claude with ~/.work_machine, else pi).
+#                  pi gets the same first message, no claude flags, and no
+#                  claude-oracle (pi is personal-machine only)
 
 set -euo pipefail
 
@@ -136,7 +137,9 @@ if [ -n "$recorded" ] && ! git -C "$root" config --get "branch.$branch.herdr-bas
   git -C "$root" config "branch.$branch.herdr-base" "$recorded" || true
 fi
 
-kind=${AGENT_KIND:-claude}
+default_kind=pi
+[ -f "$HOME/.work_machine" ] && default_kind=claude
+kind=${AGENT_KIND:-$default_kind}
 case $kind in
   claude | pi) ;;
   *) fail "AGENT_KIND must be claude or pi, not $kind" ;;

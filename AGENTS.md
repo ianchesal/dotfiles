@@ -281,9 +281,9 @@ This file provides guidance to AI agents working on this repository.
   worktrees of its own, so a plain workspace is matched by label, as tmux
   matched session names. `prefix+a` (`add-worktree.sh`) is "add": `herdr
   worktree create` into `<repo>__worktrees/<branch>` (not herdr's default
-  `~/.herdr/worktrees`), then `herdr agent start --kind claude` in its root
-  pane. herdr refuses to create worktrees from a linked worktree, so the script
-  resolves the main checkout through `git --git-common-dir`. claude parked at
+  `~/.herdr/worktrees`), then starts claude on work machines or pi elsewhere
+  in its root pane. herdr refuses to create worktrees from a linked worktree,
+  so the script resolves the main checkout through `git --git-common-dir`. claude parked at
   its trust prompt returns `agent_not_ready`, which counts as success. A
   claude slower than `agent start`'s 30s readiness wait returns `timeout`, and
   herdr then **drops the name** while claude keeps starting (0.9.5), so both
@@ -300,9 +300,10 @@ This file provides guidance to AI agents working on this repository.
   worktrees (open ones marked), then `herdr worktree open`, which focuses the
   workspace if one exists and otherwise creates it, adopting a plain
   `prefix+f` workspace as the group parent rather than duplicating it. Only a
-  newly created workspace gets claude, started the same way as in `prefix+a`
-  (`claude-oracle` when the shell has it). herdr's default `prefix+o`
-  (`open_notification_target`) is unbound by name in `config.toml`: if a
+  newly created workspace gets an agent, selected the same way as in
+  `prefix+a` (`claude-oracle` when appropriate and the shell has it). herdr's
+  default `prefix+o` (`open_notification_target`) is unbound by name in
+  `config.toml`: if a
   config names both, herdr keeps the built-in and drops the command
 - `prefix+shift+a` (`remove-worktree.sh`) is "remove": the focused
   worktree, its branch and its workspace, with a y/N before the removal, before
@@ -400,9 +401,11 @@ This file provides guidance to AI agents working on this repository.
   allowed where re-adding or templating the file is not. `CLAUDE_SETTINGS`
   points it at a copy. `just doctor` flags a machine that still needs it.
   Tests: `script/tests/herdr-claude-hooks.test.sh`
-- `add-worktree.sh` takes `AGENT_KIND=claude|pi` (default claude). pi gets
-  the same first message (`Read the task in $PROMPT_FILE ...`) and none of
-  claude's flags or claude-oracle; its startup prompt is project trust, also
+- `add-worktree.sh` and `open-worktree.sh` default to claude when
+  `~/.work_machine` exists and pi otherwise; `add-worktree.sh` takes
+  `AGENT_KIND=claude|pi` to override that default. pi gets the same first
+  message (`Read the task in $PROMPT_FILE ...`) and none of claude's flags or
+  claude-oracle; its startup prompt is project trust, also
   reported as success. The `coordinator` and `worktree` skills start the same
   kind of agent as the one running them
 - The `worktree`, `coordinator`, `merge` and `rebase` Claude skills drive herdr. Both

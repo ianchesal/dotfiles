@@ -33,6 +33,11 @@ git init -q -b main "$repo"
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$repo" worktree add -q "$wts/old" -b old
 
+# The machine-default tests must not depend on the host running the suite.
+export HOME=$work/home
+mkdir -p "$HOME"
+touch "$HOME/.work_machine"
+
 # What `herdr worktree list` reports: the main checkout, an open worktree, a
 # closed one, a detached one and a prunable one whose directory is gone.
 all_worktrees="[
@@ -126,6 +131,13 @@ check "opens the picked worktree" "1" \
   "$(grep -c -- "^worktree open --cwd $repo --path $wts/closed --focus$" "$work/calls" || true)"
 check "starts claude in its root pane" "1" \
   "$(grep -c -- '^agent start closed --kind claude --pane w4:p1 -- --permission-mode auto$' "$work/calls" || true)"
+
+# --- the machine flag selects the default agent ------------------------------
+rm "$HOME/.work_machine"
+run "$repo" closed
+check "personal machines default to pi" "1" \
+  "$(grep -c -- '^agent start closed --kind pi --pane w4:p1$' "$work/calls" || true)"
+touch "$HOME/.work_machine"
 
 # --- an open worktree is only focused ----------------------------------------
 ALREADY_OPEN=true run "$repo" 'feat/x'

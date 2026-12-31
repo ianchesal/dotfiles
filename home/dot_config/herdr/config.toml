@@ -139,17 +139,17 @@ description = "open repo"
 width = "80%"
 height = "40%"
 
-# Add: worktree in <repo>__worktrees/, new workspace, claude.
+# Add: worktree in <repo>__worktrees/, new workspace, machine's default agent.
 [[keys.command]]
 key = "prefix+a"
 type = "popup"
 command = "~/.config/herdr/add-worktree.sh"
-description = "add worktree + claude"
+description = "add worktree + agent"
 width = "80%"
 height = "20%"
 
 # Open: fzf the repo's worktrees, focus the one picked, or open it as a
-# workspace and start claude in it.
+# workspace and start the machine's default agent in it.
 [[keys.command]]
 key = "prefix+o"
 type = "popup"

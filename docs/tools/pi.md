@@ -59,8 +59,10 @@ in `pi/settings.json`.
   as pi agents in herdr panes beside the caller, so you can watch and answer them. A
   finished one closes its pane; one that stops on a question keeps it
 - Opening a PR from pi starts a `watch-pr-<number>` pi in a side pane
-- `add-worktree.sh` takes `AGENT_KIND=pi`; `coordinator` and `worktree` start
-  pi workers when run from pi
+- `add-worktree.sh` and `open-worktree.sh` start pi by default on personal
+  machines and claude on work machines; `add-worktree.sh` also takes
+  `AGENT_KIND=pi`, and `coordinator` and `worktree` start pi workers when run
+  from pi
 - Writing STATUS.md titles the pane and labels a block, as for Claude
 
 ## Tasks

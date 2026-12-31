@@ -32,6 +32,11 @@ git init -q -b main "$repo"
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
 git -C "$repo" worktree add -q "$work/src/demo__worktrees/old" -b old
 
+# The machine-default tests must not depend on the host running the suite.
+export HOME=$work/home
+mkdir -p "$HOME"
+touch "$HOME/.work_machine"
+
 # A fake herdr that records its argv one call per line. `worktree create`
 # answers with pane w3:p1, or fails when WORKTREE_FAIL is set; `agent start`
 # fails with the code in AGENT_ERROR, if set.
@@ -98,6 +103,13 @@ run() {
 }
 
 echo "herdr-add-worktree"
+
+# --- the machine flag selects the default agent ------------------------------
+rm "$HOME/.work_machine"
+run "$repo" personal-default
+check "personal machines default to pi" "1" \
+  "$(grep -c -- '^agent start personal-default --kind pi --pane w3:p1$' "$work/calls" || true)"
+touch "$HOME/.work_machine"
 
 # --- from the repo root ------------------------------------------------------
 run "$repo" feat-x

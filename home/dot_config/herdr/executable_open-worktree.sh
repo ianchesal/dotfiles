@@ -6,9 +6,9 @@
 # Works from the repo or any of its worktrees: the list comes from the main
 # checkout, resolved through git's common dir. The main checkout itself is not
 # offered; prefix+f opens that. A worktree that already has a workspace is
-# focused. One that doesn't gets a new workspace with claude started in it, as
-# add-worktree.sh does -- `herdr worktree open` reports which case it was.
-# As there, claude-oracle runs instead of claude when the pane's shell has it.
+# focused. One that doesn't gets a new workspace with claude on work machines
+# or pi elsewhere, as add-worktree.sh does -- `herdr worktree open` reports
+# which case it was. With claude, claude-oracle runs instead when available.
 #
 # Seams for script/tests/herdr-open-worktree.test.sh:
 #   HERDR_BIN -- herdr executable (default: $HERDR_BIN_PATH, else herdr on PATH)
@@ -53,13 +53,14 @@ has_claude_oracle() {
   "${SHELL:-sh}" -ic 'command -v claude-oracle' </dev/null >/dev/null 2>&1
 }
 
-# Wait for herdr to detect a claude in pane $3 and name it $2; $1 labels the
-# program in errors. As in add-worktree.sh, also run after `agent start` times
-# out, because herdr then drops the name while claude carries on starting.
-name_detected_claude() {
-  local what=$1 agent=$2 pane=$3 out deadline
+# Wait for herdr to detect an agent in pane $3 and name it $2; $1 labels the
+# program in errors and $4 is the agent kind (default claude). As in
+# add-worktree.sh, also run after `agent start` times out, because herdr then
+# drops the name while the agent carries on starting.
+name_detected() {
+  local what=$1 agent=$2 pane=$3 kind=${4:-claude} out deadline
   deadline=$((SECONDS + 30))
-  until out=$("$herdr" agent get "$pane" 2>&1) && [ "$(jq -r '.result.agent.agent' <<<"$out")" = claude ]; do
+  until out=$("$herdr" agent get "$pane" 2>&1) && [ "$(jq -r '.result.agent.agent' <<<"$out")" = "$kind" ]; do
     [ "$SECONDS" -lt "$deadline" ] || fail "worktree is open but $what did not start in pane $pane"
     sleep 0.5
   done
@@ -76,7 +77,7 @@ start_claude_oracle() {
   fi
   out=$("$herdr" pane run "$pane" 'claude-oracle --permission-mode auto' 2>&1) ||
     fail "worktree is open but claude-oracle could not be run: $out"
-  name_detected_claude claude-oracle "$agent" "$pane"
+  name_detected claude-oracle "$agent" "$pane"
   out=$("$herdr" agent wait "$agent" --until idle --until 'done' --until blocked --until working --timeout 30000 2>&1) ||
     fail "claude-oracle started in pane $pane but never became ready: $out"
 }
@@ -114,10 +115,22 @@ if [ "$(jq -r '.result.already_open' <<<"$out")" = true ]; then
   exit 0
 fi
 pane=$(jq -r '.result.root_pane.pane_id' <<<"$out")
+default_kind=pi
+[ -f "$HOME/.work_machine" ] && default_kind=claude
 agent=$(agent_name "${branch:-$(basename "$path")}")
 
-# claude stopping at its "trust this folder" prompt counts as started.
-if has_claude_oracle; then
+# A startup prompt counts as started: claude asks for folder trust and pi for
+# project trust.
+if [ "$default_kind" = pi ]; then
+  echo 'Starting pi...'
+  out=$("$herdr" agent start "$agent" --kind pi --pane "$pane" 2>&1) || {
+    case $(jq -r '.error.code // empty' <<<"$out" 2>/dev/null) in
+      agent_not_ready) echo "pi is waiting at a startup prompt (project trust?) in pane $pane" ;;
+      timeout) name_detected pi "$agent" "$pane" pi ;;
+      *) fail "worktree is open but pi did not start: $out" ;;
+    esac
+  }
+elif has_claude_oracle; then
   echo 'Starting claude-oracle...'
   start_claude_oracle "$agent" "$pane"
 else
@@ -125,7 +138,7 @@ else
   out=$("$herdr" agent start "$agent" --kind claude --pane "$pane" -- --permission-mode auto 2>&1) || {
     case $(jq -r '.error.code // empty' <<<"$out" 2>/dev/null) in
       agent_not_ready) ;;
-      timeout) name_detected_claude claude "$agent" "$pane" ;;
+      timeout) name_detected claude "$agent" "$pane" ;;
       *) fail "worktree is open but claude did not start: $out" ;;
     esac
   }
