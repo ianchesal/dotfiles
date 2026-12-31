@@ -1,11 +1,14 @@
 {
   "defaultProvider": "openrouter",
-  "defaultModel": "~google/gemini-neon-latest",
+  "defaultModel": "moonshotai/kimi-k3.1-pro",
   "enabledModels": [
-    "openrouter/~google/gemini-neon-latest",
+    "openrouter/moonshotai/kimi-k3.1-pro",
     "openrouter/~anthropic/claude-sonnet-latest",
     "openrouter/~openai/gpt-sol-latest",
-    "openrouter/moonshotai/kimi-k3.1-pro"
+    "openrouter/~google/gemini-neon-latest",
+    "openrouter/~anthropic/claude-haiku-latest",
+    "openrouter/~openai/gpt-luna-latest",
+    "openrouter/~deepseek/deepseek-flash-latest"
   ],
   "packages": [
     "git:github.com/obra/superpowers@v7.1.0",
