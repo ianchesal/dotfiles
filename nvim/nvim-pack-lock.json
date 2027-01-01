@@ -1,9 +1,9 @@
 {
   "plugins": {
     "SchemaStore.nvim": {
-      "rev": "067b472f6dbc04520982acc9ab14f27c68195c70",
+      "rev": "5926c7899b2e36cd0f944ef3a933abd68c0fcdb8",
       "src": "https://github.com/b0o/SchemaStore.nvim",
-      "version": "'067b472f6dbc04520982acc9ab14f27c68195c70'"
+      "version": "'5926c7899b2e36cd0f944ef3a933abd68c0fcdb8'"
     },
     "blink.cmp": {
       "rev": "78336bc89ee5365633bcf754d93df01678b5c08f",
@@ -31,9 +31,9 @@
       "version": "'5f0f270fdc7c5b0c21d903ee85b9cb06f2ac636a'"
     },
     "friendly-snippets": {
-      "rev": "b4d01b0fdf3c9a549961c2f9ffe8dc09be166219",
+      "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1",
       "src": "https://github.com/rafamadriz/friendly-snippets",
-      "version": "'b4d01b0fdf3c9a549961c2f9ffe8dc09be166219'"
+      "version": "'7a1c9f7897a4eb078b157a04c7af81e5869215b1'"
     },
     "hlchunk.nvim": {
       "rev": "4ddc056e4ca45f1c7dc6aa21935df710b263b1aa",
@@ -56,9 +56,9 @@
       "version": "'a923f5fc5ba36a3b17e289dc35dc17f66d0548ee'"
     },
     "mason-lspconfig.nvim": {
-      "rev": "a338f44149f5673882c32629697d67b0c0547aec",
+      "rev": "761d376b5fbe6b21f659432ffadc1205c660176c",
       "src": "https://github.com/mason-org/mason-lspconfig.nvim",
-      "version": "'a338f44149f5673882c32629697d67b0c0547aec'"
+      "version": "'761d376b5fbe6b21f659432ffadc1205c660176c'"
     },
     "mason.nvim": {
       "rev": "2a6940af80375532e5e9e7c1f2fc6319a1b7a69d",
@@ -66,39 +66,39 @@
       "version": "'2a6940af80375532e5e9e7c1f2fc6319a1b7a69d'"
     },
     "mini.ai": {
-      "rev": "d0c4987a1ead2bcf4eb22cc9815c662d76677c08",
+      "rev": "813d10a43d5d4eda4816e6a27eb6bf6250f75ea8",
       "src": "https://github.com/nvim-mini/mini.ai",
-      "version": "'d0c4987a1ead2bcf4eb22cc9815c662d76677c08'"
+      "version": "'813d10a43d5d4eda4816e6a27eb6bf6250f75ea8'"
     },
     "mini.align": {
-      "rev": "b4b402d0455e022b878c30971e02e0d7780e6d9e",
+      "rev": "b66a8300762ba0ec34236c995f6d45031f9d089c",
       "src": "https://github.com/nvim-mini/mini.align",
-      "version": "'b4b402d0455e022b878c30971e02e0d7780e6d9e'"
+      "version": "'b66a8300762ba0ec34236c995f6d45031f9d089c'"
     },
     "mini.diff": {
-      "rev": "47ab8cf21c62cfd952008f2b9e79417c98173ec1",
+      "rev": "92385df93f81a0934e50c03615865041bc074b28",
       "src": "https://github.com/nvim-mini/mini.diff",
-      "version": "'47ab8cf21c62cfd952008f2b9e79417c98173ec1'"
+      "version": "'92385df93f81a0934e50c03615865041bc074b28'"
     },
     "mini.hipatterns": {
-      "rev": "247c0173579a29af60f25f00671a75c57090be9c",
+      "rev": "012ae1f3070ad47973d09c730091be2ee4bef09c",
       "src": "https://github.com/nvim-mini/mini.hipatterns",
-      "version": "'247c0173579a29af60f25f00671a75c57090be9c'"
+      "version": "'012ae1f3070ad47973d09c730091be2ee4bef09c'"
     },
     "mini.icons": {
-      "rev": "eab3e692d796d78ea6ffc978d8a380ff26fcf4e3",
+      "rev": "5d58117d176c133f4cb5585ec8cb3450881c89a0",
       "src": "https://github.com/nvim-mini/mini.icons",
-      "version": "'eab3e692d796d78ea6ffc978d8a380ff26fcf4e3'"
+      "version": "'5d58117d176c133f4cb5585ec8cb3450881c89a0'"
     },
     "mini.pairs": {
-      "rev": "03eb1f0062a2cee5314d1ac3939246e4bb21352e",
+      "rev": "e332261859814c307e72458222070f84b6d6f4e8",
       "src": "https://github.com/nvim-mini/mini.pairs",
-      "version": "'03eb1f0062a2cee5314d1ac3939246e4bb21352e'"
+      "version": "'e332261859814c307e72458222070f84b6d6f4e8'"
     },
     "mini.surround": {
-      "rev": "59ce0acf79e1d930756ef3a7cb4c2369560cf548",
+      "rev": "77f376bdebb3440ad13bc40b48062b29bccb7577",
       "src": "https://github.com/nvim-mini/mini.surround",
-      "version": "'59ce0acf79e1d930756ef3a7cb4c2369560cf548'"
+      "version": "'77f376bdebb3440ad13bc40b48062b29bccb7577'"
     },
     "noice.nvim": {
       "rev": "7bfd942445fb63089b59f97ca487d605e715f155",
@@ -111,19 +111,19 @@
       "version": "'10fc361835c856ba4233ef5ea135b919bf3dce97'"
     },
     "nvim-lint": {
-      "rev": "f6230a5c06ba59e6059c14637f1dbe29a7978b9b",
+      "rev": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a",
       "src": "https://github.com/mfussenegger/nvim-lint",
-      "version": "'f6230a5c06ba59e6059c14637f1dbe29a7978b9b'"
+      "version": "'6bf29b9dbdad60b38b489b23309c22ba6d4c915a'"
     },
     "nvim-lspconfig": {
-      "rev": "77b7432d4770d23b277d37923e5a08a442d8bb07",
+      "rev": "9691c9af52cd12c9accc6dc6d0540593c705bca8",
       "src": "https://github.com/neovim/nvim-lspconfig",
-      "version": "'77b7432d4770d23b277d37923e5a08a442d8bb07'"
+      "version": "'9691c9af52cd12c9accc6dc6d0540593c705bca8'"
     },
     "nvim-treesitter": {
-      "rev": "a2f694478be07f89c2d03cc17858a8745a400c4b",
+      "rev": "52773f0d13a0c11d0c3ef33c14ab6ecc1c17148b",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter",
-      "version": "'a2f694478be07f89c2d03cc17858a8745a400c4b'"
+      "version": "'52773f0d13a0c11d0c3ef33c14ab6ecc1c17148b'"
     },
     "nvim-treesitter-endwise": {
       "rev": "8fe8a95630f4f2c72a87ba1927af649e0bfaa244",
@@ -181,9 +181,9 @@
       "version": "'4ebc6619ddce5d032a985b42a9864154c3d20e4a'"
     },
     "vim-tmux-navigator": {
-      "rev": "e41c431a0c7b7388ae7ba341f01a0d217eb3a432",
+      "rev": "fb217852efb294a50a10507fc8d53709696b6e23",
       "src": "https://github.com/christoomey/vim-tmux-navigator",
-      "version": "'e41c431a0c7b7388ae7ba341f01a0d217eb3a432'"
+      "version": "'fb217852efb294a50a10507fc8d53709696b6e23'"
     },
     "which-key.nvim": {
       "rev": "3aab2147e74890957785941f0c1ad87d0a44c15a",

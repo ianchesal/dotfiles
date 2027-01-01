@@ -3,70 +3,15 @@
     "SchemaStore.nvim": {
       "observed": [
         {
-          "first_seen": 1793234669,
-          "first_seen_iso": "2026-10-29T00:44:29Z",
-          "rev": "246ca2fa1323ee1312b84352ab09b8c2fa292888"
-        },
-        {
-          "first_seen": 1793406598,
-          "first_seen_iso": "2026-10-31T00:29:58Z",
-          "rev": "cc6302a0957806dfc0f2687f1f35ee9652686101"
-        },
-        {
-          "first_seen": 1793669553,
-          "first_seen_iso": "2026-11-03T01:32:33Z",
-          "rev": "9af500514dbaa2b3ed668d9fca0c82d3a5c5d91b"
-        },
-        {
-          "first_seen": 1793849676,
-          "first_seen_iso": "2026-11-05T03:34:36Z",
-          "rev": "4794bb7a4cf66b894f0029c3094b7936a8c0e8fe"
-        },
-        {
-          "first_seen": 1793977221,
-          "first_seen_iso": "2026-11-06T15:00:21Z",
-          "rev": "06012297e4d5d089ce5ac4cc8011a8f3c0148190"
-        },
-        {
-          "first_seen": 1794023906,
-          "first_seen_iso": "2026-11-07T03:58:26Z",
-          "rev": "d3e2250efab001fba40d2226361c0060ccf18fd6"
-        },
-        {
-          "first_seen": 1794361714,
-          "first_seen_iso": "2026-11-11T01:48:34Z",
-          "rev": "92e7b3b2dbd1505fcbcb20f1fdd987b35e9cd34b"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "e8c3d2225d6bf5e2cbe414952c247d7a3411849b"
-        },
-        {
-          "first_seen": 1794889772,
-          "first_seen_iso": "2026-11-17T04:29:32Z",
-          "rev": "24123ae1335691e120f8bcd921902d5b3a98d06c"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "abc95e13502ff3acbed151de97667174b2e4132d"
-        },
-        {
-          "first_seen": 1795312841,
-          "first_seen_iso": "2026-11-22T02:00:41Z",
-          "rev": "ffbe34a31de0cf696f688e7d9e226dc5b86b4323"
-        },
-        {
-          "first_seen": 1795572104,
-          "first_seen_iso": "2026-11-25T02:01:44Z",
-          "rev": "5926c7899b2e36cd0f944ef3a933abd68c0fcdb8"
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "1b20a98e6d95d2c1f9bb486417e5de1a3ff64296"
         }
       ],
       "pin": {
-        "pinned_at": "2026-11-25T02:01:44Z",
-        "pinned_at_epoch": 1795572104,
-        "rev": "067b472f6dbc04520982acc9ab14f27c68195c70"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "5926c7899b2e36cd0f944ef3a933abd68c0fcdb8"
       }
     },
     "blink.cmp": {
@@ -89,6 +34,11 @@
           "first_seen": 1789095698,
           "first_seen_iso": "2026-09-11T03:01:38Z",
           "rev": "016802de402556da54c36bd7359b441266b01cdd"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "d016443b1275c990cb7b278777e1129ee403191f"
         }
       ],
       "pin": {
@@ -140,27 +90,11 @@
       }
     },
     "friendly-snippets": {
-      "observed": [
-        {
-          "first_seen": 1791815263,
-          "first_seen_iso": "2026-10-12T14:27:43Z",
-          "rev": "b4d01b0fdf3c9a549961c2f9ffe8dc09be166219"
-        },
-        {
-          "first_seen": 1793234669,
-          "first_seen_iso": "2026-10-29T00:44:29Z",
-          "rev": "b2ea5c41a150ba72fb656eedb4ed0a86d138d945"
-        },
-        {
-          "first_seen": 1794180396,
-          "first_seen_iso": "2026-11-08T23:26:36Z",
-          "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-10-11T21:49:25Z",
-        "pinned_at_epoch": 1791755365,
-        "rev": "b4d01b0fdf3c9a549961c2f9ffe8dc09be166219"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1"
       }
     },
     "hlchunk.nvim": {
@@ -169,6 +103,11 @@
           "first_seen": 1788626713,
           "first_seen_iso": "2026-09-05T16:45:13Z",
           "rev": "4ddc056e4ca45f1c7dc6aa21935df710b263b1aa"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "bca38dd7ff5e3ad06a8de7a3e72e0570fb23bca3"
         }
       ],
       "pin": {
@@ -183,6 +122,11 @@
           "first_seen": 1781206824,
           "first_seen_iso": "2026-06-11T19:40:24Z",
           "rev": "ff2cbcba459b637ec3fd165a2be59b7bbaeedf0d"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "0583847fc59842925555f133113fe920dbce07c8"
         }
       ],
       "pin": {
@@ -220,37 +164,11 @@
       }
     },
     "mason-lspconfig.nvim": {
-      "observed": [
-        {
-          "first_seen": 1793281318,
-          "first_seen_iso": "2026-10-29T13:41:58Z",
-          "rev": "cd6c64d85c9871aaf759d26f2371029d6d674a48"
-        },
-        {
-          "first_seen": 1793628972,
-          "first_seen_iso": "2026-11-02T14:16:12Z",
-          "rev": "3a5cd6d562a01f6829a35ae761dc383264ea452b"
-        },
-        {
-          "first_seen": 1794180396,
-          "first_seen_iso": "2026-11-08T23:26:36Z",
-          "rev": "55eceab8975036ac43a4176cbfe0d4bf1ddae93f"
-        },
-        {
-          "first_seen": 1794361714,
-          "first_seen_iso": "2026-11-11T01:48:34Z",
-          "rev": "97ccf96bb2e7adb5f82975068bd4c7307d2afa8a"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "761d376b5fbe6b21f659432ffadc1205c660176c"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-25T02:01:44Z",
-        "pinned_at_epoch": 1795572104,
-        "rev": "a338f44149f5673882c32629697d67b0c0547aec"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "761d376b5fbe6b21f659432ffadc1205c660176c"
       }
     },
     "mason.nvim": {
@@ -268,171 +186,65 @@
       }
     },
     "mini.ai": {
-      "observed": [
-        {
-          "first_seen": 1793234669,
-          "first_seen_iso": "2026-10-29T00:44:29Z",
-          "rev": "a4f5648dedf435e6306205135d1babb563b55d28"
-        },
-        {
-          "first_seen": 1794180396,
-          "first_seen_iso": "2026-11-08T23:26:36Z",
-          "rev": "98a5d73937930a2bb08129020601ab8d5016d706"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "c2e6e88a9de01b5aec5c3cffee1277b9ac8a6d69"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "813d10a43d5d4eda4816e6a27eb6bf6250f75ea8"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-14T03:34:57Z",
-        "pinned_at_epoch": 1794627297,
-        "rev": "d0c4987a1ead2bcf4eb22cc9815c662d76677c08"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "813d10a43d5d4eda4816e6a27eb6bf6250f75ea8"
       }
     },
     "mini.align": {
-      "observed": [
-        {
-          "first_seen": 1793234669,
-          "first_seen_iso": "2026-10-29T00:44:29Z",
-          "rev": "a7f24f57e68a72fd6c19e442288ab835a9c40cdd"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "757136ffeb168450f0a854aef987b621f37500f5"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "b66a8300762ba0ec34236c995f6d45031f9d089c"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-21T22:36:39Z",
-        "pinned_at_epoch": 1795300599,
-        "rev": "b4b402d0455e022b878c30971e02e0d7780e6d9e"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "b66a8300762ba0ec34236c995f6d45031f9d089c"
       }
     },
     "mini.diff": {
-      "observed": [
-        {
-          "first_seen": 1793849676,
-          "first_seen_iso": "2026-11-05T03:34:36Z",
-          "rev": "2890bd1edc42b57af769774e53c2bfbbe3f45d4d"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "91d6ce4b7f400439fe761f01a58280f2c0f99c01"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "f527407247245d121ca65d539d7a8a3686938915"
-        },
-        {
-          "first_seen": 1795572104,
-          "first_seen_iso": "2026-11-25T02:01:44Z",
-          "rev": "92385df93f81a0934e50c03615865041bc074b28"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-21T22:36:39Z",
-        "pinned_at_epoch": 1795300599,
-        "rev": "47ab8cf21c62cfd952008f2b9e79417c98173ec1"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "92385df93f81a0934e50c03615865041bc074b28"
       }
     },
     "mini.hipatterns": {
-      "observed": [
-        {
-          "first_seen": 1794023906,
-          "first_seen_iso": "2026-11-07T03:58:26Z",
-          "rev": "b435ff459774b7ec234f1ae2834062f5829e75fa"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "7a79e5f000beb530ade0fa9faec70f01469dbcb3"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "012ae1f3070ad47973d09c730091be2ee4bef09c"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-21T22:36:39Z",
-        "pinned_at_epoch": 1795300599,
-        "rev": "247c0173579a29af60f25f00671a75c57090be9c"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "012ae1f3070ad47973d09c730091be2ee4bef09c"
       }
     },
     "mini.icons": {
       "observed": [
         {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "fc90b3925a2a68282be06e28cfe0cbb366c75dad"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "5d58117d176c133f4cb5585ec8cb3450881c89a0"
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "a1cd71362cf7dbb60dd9cdcfbd3cda9665b2b4a4"
         }
       ],
       "pin": {
-        "pinned_at": "2026-11-25T02:01:44Z",
-        "pinned_at_epoch": 1795572104,
-        "rev": "eab3e692d796d78ea6ffc978d8a380ff26fcf4e3"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "5d58117d176c133f4cb5585ec8cb3450881c89a0"
       }
     },
     "mini.pairs": {
-      "observed": [
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "eea81afc1b4de898de9bb310c2225f9225fd42b9"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "e332261859814c307e72458222070f84b6d6f4e8"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-14T03:34:57Z",
-        "pinned_at_epoch": 1794627297,
-        "rev": "03eb1f0062a2cee5314d1ac3939246e4bb21352e"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "e332261859814c307e72458222070f84b6d6f4e8"
       }
     },
     "mini.surround": {
-      "observed": [
-        {
-          "first_seen": 1793234669,
-          "first_seen_iso": "2026-10-29T00:44:29Z",
-          "rev": "5357f00aca51a3b43e7775901b1ad9699f8c2678"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "c17f9e2b2d685376b8ae7bb2cd8bb51dc7cd6d98"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "77f376bdebb3440ad13bc40b48062b29bccb7577"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-11-14T03:34:57Z",
-        "pinned_at_epoch": 1794627297,
-        "rev": "59ce0acf79e1d930756ef3a7cb4c2369560cf548"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "77f376bdebb3440ad13bc40b48062b29bccb7577"
       }
     },
     "noice.nvim": {
@@ -455,6 +267,11 @@
           "first_seen": 1790517141,
           "first_seen_iso": "2026-09-27T13:52:21Z",
           "rev": "10fc361835c856ba4233ef5ea135b919bf3dce97"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "a2ef3bb6d871dc920af900fd653b8338f3339920"
         }
       ],
       "pin": {
@@ -466,153 +283,43 @@
     "nvim-lint": {
       "observed": [
         {
-          "first_seen": 1793281318,
-          "first_seen_iso": "2026-10-29T13:41:58Z",
-          "rev": "52107ce2076a27a285af781248e2c59bad817cd0"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a"
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "232133d6aac0863e839abd81260c37da4c03f051"
         }
       ],
       "pin": {
-        "pinned_at": "2026-11-08T23:26:36Z",
-        "pinned_at_epoch": 1794180396,
-        "rev": "f6230a5c06ba59e6059c14637f1dbe29a7978b9b"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "6bf29b9dbdad60b38b489b23309c22ba6d4c915a"
       }
     },
     "nvim-lspconfig": {
       "observed": [
         {
-          "first_seen": 1793234669,
-          "first_seen_iso": "2026-10-29T00:44:29Z",
-          "rev": "4b2b045b8ceb035f5c8bc9cab19b95706bfa6a19"
-        },
-        {
-          "first_seen": 1793363093,
-          "first_seen_iso": "2026-10-30T12:24:53Z",
-          "rev": "7d120778543b876b5a1e216e4ae9f1cb0b88a01b"
-        },
-        {
-          "first_seen": 1793406598,
-          "first_seen_iso": "2026-10-31T00:29:58Z",
-          "rev": "460bb34e7be114f1fda7815781696bc701e60f83"
-        },
-        {
-          "first_seen": 1793473916,
-          "first_seen_iso": "2026-10-31T19:11:56Z",
-          "rev": "d8d2fda7aae57030452ce8cd6e770b1eb704514e"
-        },
-        {
-          "first_seen": 1793628972,
-          "first_seen_iso": "2026-11-02T14:16:12Z",
-          "rev": "adfbb74472f6c231b651b650a89f414c2680fb31"
-        },
-        {
-          "first_seen": 1793849676,
-          "first_seen_iso": "2026-11-05T03:34:36Z",
-          "rev": "cc404d425c7752f56b8eaa269107be44d888ea51"
-        },
-        {
-          "first_seen": 1793977221,
-          "first_seen_iso": "2026-11-06T15:00:21Z",
-          "rev": "d5c7e7bcc15bccc01bf1601a03473e10de2f0f7e"
-        },
-        {
-          "first_seen": 1794023906,
-          "first_seen_iso": "2026-11-07T03:58:26Z",
-          "rev": "993d048db0d83d8e8ba3f9cb376456321acdcce3"
-        },
-        {
-          "first_seen": 1794361714,
-          "first_seen_iso": "2026-11-11T01:48:34Z",
-          "rev": "443d92c6bea761ab54cdde46fb197a2b4d614bdd"
-        },
-        {
-          "first_seen": 1794801766,
-          "first_seen_iso": "2026-11-16T04:02:46Z",
-          "rev": "6e72b89d499455611f09f46d13ee9f79325406e5"
-        },
-        {
-          "first_seen": 1794889772,
-          "first_seen_iso": "2026-11-17T04:29:32Z",
-          "rev": "6a3ddecf60e19f164390308f502e67f3199f58e8"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "4648fd8ba5c678d7e2db75ae44ffac269bb589d8"
-        },
-        {
-          "first_seen": 1795572104,
-          "first_seen_iso": "2026-11-25T02:01:44Z",
-          "rev": "7d22e678970d95d8d18494ec389c52b07111c53a"
-        },
-        {
-          "first_seen": 1795619158,
-          "first_seen_iso": "2026-11-25T15:05:58Z",
-          "rev": "9691c9af52cd12c9accc6dc6d0540593c705bca8"
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "82a7c21e36349252857e12188f991c0316d1fa9e"
         }
       ],
       "pin": {
-        "pinned_at": "2026-11-21T22:36:39Z",
-        "pinned_at_epoch": 1795300599,
-        "rev": "77b7432d4770d23b277d37923e5a08a442d8bb07"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "9691c9af52cd12c9accc6dc6d0540593c705bca8"
       }
     },
     "nvim-treesitter": {
       "observed": [
         {
-          "first_seen": 1793473916,
-          "first_seen_iso": "2026-10-31T19:11:56Z",
-          "rev": "a9c4e1457e2e59f1b82c8f78dcdb3b2517555200"
-        },
-        {
-          "first_seen": 1793628972,
-          "first_seen_iso": "2026-11-02T14:16:12Z",
-          "rev": "0195cd62fa89950f34c0e0d648ea7897ab85d4d3"
-        },
-        {
-          "first_seen": 1793849676,
-          "first_seen_iso": "2026-11-05T03:34:36Z",
-          "rev": "610734c5d3e59761d5f79318d120633374537fa5"
-        },
-        {
-          "first_seen": 1793977221,
-          "first_seen_iso": "2026-11-06T15:00:21Z",
-          "rev": "915f2bd3d4e2a33704bfc476b5137e9befa82f3d"
-        },
-        {
-          "first_seen": 1794180396,
-          "first_seen_iso": "2026-11-08T23:26:36Z",
-          "rev": "19bdfc04f40ed2ccb3340591d125f759b0406875"
-        },
-        {
-          "first_seen": 1794627297,
-          "first_seen_iso": "2026-11-14T03:34:57Z",
-          "rev": "60c0f468de3e636fa660a419d537e8033aca4e39"
-        },
-        {
-          "first_seen": 1794801766,
-          "first_seen_iso": "2026-11-16T04:02:46Z",
-          "rev": "04f17886f75416dfdc25374c950a52c63f0e98fe"
-        },
-        {
-          "first_seen": 1794889772,
-          "first_seen_iso": "2026-11-17T04:29:32Z",
-          "rev": "b706d642dd20d0922e7e92365dc73617f0fdb4ea"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "52773f0d13a0c11d0c3ef33c14ab6ecc1c17148b"
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "3ca18ed2ea06d79102f9996e06551a5af2ec1814"
         }
       ],
       "pin": {
-        "pinned_at": "2026-11-25T02:01:44Z",
-        "pinned_at_epoch": 1795572104,
-        "rev": "a2f694478be07f89c2d03cc17858a8745a400c4b"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "52773f0d13a0c11d0c3ef33c14ab6ecc1c17148b"
       }
     },
     "nvim-treesitter-endwise": {
@@ -635,6 +342,11 @@
           "first_seen": 1791079284,
           "first_seen_iso": "2026-10-04T02:01:24Z",
           "rev": "5c7b0263797dfd1bd6202f2b219f3b53a80b2187"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "34c0fd669f59b4e4f3d5d0e35989007cce9d7a4c"
         }
       ],
       "pin": {
@@ -649,6 +361,11 @@
           "first_seen": 1794801766,
           "first_seen_iso": "2026-11-16T04:02:46Z",
           "rev": "d3733d933833a0e59b813ecec99341527adf0c28"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "4111fbea7a68b1f64527f3e531f78be895b286ee"
         }
       ],
       "pin": {
@@ -677,6 +394,11 @@
           "first_seen": 1791514622,
           "first_seen_iso": "2026-10-09T02:57:02Z",
           "rev": "3d80a47e6375f6d647c9695d3afea6fa1b3275df"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "1766d2d4e34613cfa32c805f4e3a0566e99de387"
         }
       ],
       "pin": {
@@ -691,6 +413,11 @@
           "first_seen": 1781206824,
           "first_seen_iso": "2026-06-11T19:40:24Z",
           "rev": "882c996cf28183f4d63640de0b4c02ec886d01f2"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "b7ad0b6936caf42f8b62602db05b13dcad749783"
         }
       ],
       "pin": {
@@ -719,6 +446,11 @@
           "first_seen": 1781206824,
           "first_seen_iso": "2026-06-11T19:40:24Z",
           "rev": "cdc07ac78467a233fd62c493de29a17e0cf2b2b6"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "590951094a8f0b422b17c45788500fd719de86aa"
         }
       ],
       "pin": {
@@ -733,6 +465,11 @@
           "first_seen": 1781206824,
           "first_seen_iso": "2026-06-11T19:40:24Z",
           "rev": "bd67efe408d4816e25e8491cc5ad4088e708a69a"
+        },
+        {
+          "first_seen": 1798843796,
+          "first_seen_iso": "2027-01-01T22:49:56Z",
+          "rev": "2013559c707ee997a205b29fb21cdde058bb9ad7"
         }
       ],
       "pin": {
@@ -770,22 +507,11 @@
       }
     },
     "vim-tmux-navigator": {
-      "observed": [
-        {
-          "first_seen": 1781206824,
-          "first_seen_iso": "2026-06-11T19:40:24Z",
-          "rev": "e41c431a0c7b7388ae7ba341f01a0d217eb3a432"
-        },
-        {
-          "first_seen": 1795300599,
-          "first_seen_iso": "2026-11-21T22:36:39Z",
-          "rev": "fb217852efb294a50a10507fc8d53709696b6e23"
-        }
-      ],
+      "observed": [],
       "pin": {
-        "pinned_at": "2026-06-11T19:09:50Z",
-        "pinned_at_epoch": 1781204990,
-        "rev": "e41c431a0c7b7388ae7ba341f01a0d217eb3a432"
+        "pinned_at": "2027-01-01T22:49:56Z",
+        "pinned_at_epoch": 1798843796,
+        "rev": "fb217852efb294a50a10507fc8d53709696b6e23"
       }
     },
     "which-key.nvim": {
