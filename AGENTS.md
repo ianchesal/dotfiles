@@ -950,7 +950,8 @@ This file provides guidance to AI agents working on this repository.
 - **Settings: the repo owns some keys, pi owns the file.** pi rewrites
   `~/.pi/agent/settings.json` itself (`pi install`, `/settings`), so it is not in
   the source state whole. `pi/settings.json` holds the keys the repo owns --
-  `defaultProvider`, `defaultModel`, `enabledModels` (the `Ctrl+P` cycle) -- and
+  `defaultProvider`, `defaultModel`, `enabledModels` (the `Ctrl+P` cycle) and
+  `retry` (14 attempts, about 10 minutes with pi's default exponential backoff) -- and
   `modify_settings.json.tmpl` runs `script/pi-config settings` on every apply:
   those keys replace the live ones, every other key is left as pi wrote it, and
   an unchanged file is echoed byte for byte so `chezmoi diff` stays quiet. A

@@ -27,7 +27,7 @@ The first time pi starts in a repo with project skills (this one has
 
 ```
 pi/settings.json                      Keys the repo owns in ~/.pi/agent/settings.json:
-                                      default model, the Ctrl+P model cycle, packages, skills, extensions
+                                      default model, the Ctrl+P model cycle, retry policy, packages, skills, extensions
 pi/vendor                             Vendored skill slices (impeccable), pinned to tags
 home/dot_pi/agent/
   modify_settings.json.tmpl           Merges pi/settings.json into the live file on every apply

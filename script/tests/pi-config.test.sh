@@ -57,6 +57,7 @@ check 'a missing managed file is an error' 1 "$status"
 
 echo 'repo config'
 check 'pi/settings.json is a JSON object' true "$(jq 'type == "object"' "$repo/pi/settings.json")"
+check 'pi allows roughly ten minutes of exponential backoff' 14 "$(jq '.retry.maxRetries // 0' "$repo/pi/settings.json")"
 
 if [ "$failures" -ne 0 ]; then
   printf '%d failure(s)\n' "$failures"

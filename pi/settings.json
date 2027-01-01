@@ -11,6 +11,9 @@
     "openrouter/~deepseek/deepseek-flash-latest"
   ],
   "theme": "tokyonight-night",
+  "retry": {
+    "maxRetries": 14
+  },
   "packages": [
     "git:github.com/obra/superpowers@v7.1.0",
     {
