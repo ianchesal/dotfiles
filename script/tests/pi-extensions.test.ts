@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { agentName, briefFor, type Exec, runSubagents } from "../../home/dot_pi/agent/extensions/herdr-subagent/core.ts";
+import * as backgroundCore from "../../home/dot_pi/agent/extensions/herdr-subagent/core.ts";
 
 const work = mkdtempSync(join(tmpdir(), "herdr-subagent-test-"));
 const log = join(work, "calls.log");
@@ -28,11 +29,15 @@ mode=\${FAKE_MODE:-report}
 case "$1 \${2:-}" in
   "agent list") echo '{"result":{"agents":[{"name":"reviewer"}]}}' ;;
   "pane split") n=$(grep -c '^pane split' "${log}"); echo "{\\"result\\":{\\"pane\\":{\\"pane_id\\":\\"w1:p1$n\\"}}}" ;;
-  "pane rename" | "pane close") echo '{"result":{"type":"ok"}}' ;;
+  "pane rename") echo '{"result":{"type":"ok"}}' ;;
+  "pane close")
+    if [ "\${FAKE_CLOSE_ERROR:-}" = 1 ]; then echo '{"error":{"code":"close_failed","message":"cannot close"}}' >&2; exit 1; fi
+    echo '{"result":{"type":"ok"}}' ;;
   "agent start")
     if [ "$mode" = not_ready ]; then echo '{"error":{"code":"agent_not_ready","message":"startup prompt"}}' >&2; exit 1; fi
     echo '{"result":{"type":"agent_started"}}' ;;
   "agent prompt")
+    if [ "$mode" = prompt_error ]; then echo '{"error":{"code":"prompt_failed","message":"cannot prompt"}}' >&2; exit 1; fi
     msg=$4
     report=
     if [[ $msg == Read\\ * ]]; then
@@ -42,11 +47,15 @@ case "$1 \${2:-}" in
       report=$(grep -o '/[^ ]*report.md' <<<"$msg" || true)
     fi
     if [ -n "$report" ] && { [ "$mode" = report ] || [ "$mode" = stall ]; }; then echo "REPORT from $3" >"$report"; fi
+    if [ -n "$report" ] && [ "$mode" = whitespace ]; then printf '  \n' >"$report"; fi
     if [ "$mode" = stall ]; then echo '{"error":{"code":"agent_prompt_stalled","message":"no activity"}}' >&2; exit 1; fi
     echo '{"result":{"type":"ok"}}' ;;
   "agent get")
-    s=idle; [ "$mode" = blocked ] && s=blocked
+    s=\${FAKE_AGENT_STATUS:-idle}; [ "$mode" = blocked ] && s=blocked
     echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$s\\"}}}" ;;
+  "notification show")
+    if [ "\${FAKE_NOTIFY_ERROR:-}" = 1 ]; then echo '{"error":{"code":"notify_failed","message":"cannot notify"}}' >&2; exit 1; fi
+    echo '{"result":{"type":"ok"}}' ;;
   "agent read") echo "last screen of $3" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
@@ -67,6 +76,7 @@ const exec: Exec = (command, args, options) =>
 
 function herdrEnv(mode = "report") {
   process.env.FAKE_MODE = mode;
+  for (const key of ["FAKE_AGENT_STATUS", "FAKE_CLOSE_ERROR", "FAKE_NOTIFY_ERROR"]) delete process.env[key];
   writeFileSync(log, "");
   return { HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1", HERDR_BIN: fakeHerdr };
 }
@@ -130,17 +140,142 @@ test("a model is passed to pi after --", async () => {
   assert.ok(calls().some((l) => l.endsWith("-- --model openrouter/~google/gemini-neon-latest")));
 });
 
-test("background: prompt without --wait, return at once, leave the pane", async () => {
-  const [r] = await runSubagents([{ name: "watch-pr-1", task: "/skill:watch-pr https://x/pull/1" }], {
+test("background: returns started while prompt --wait is pending", async () => {
+  let releasePrompt: ((r: { stdout: string; stderr: string; code: number }) => void) | undefined;
+  let promptArgs: string[] = [];
+  let markPromptStarted: (() => void) | undefined;
+  const promptStarted = new Promise<void>((resolve) => {
+    markPromptStarted = resolve;
+  });
+  const pending = new Promise<{ stdout: string; stderr: string; code: number }>((resolve) => {
+    releasePrompt = resolve;
+  });
+  const deferredExec: Exec = (command, args, options) => {
+    if (args[0] === "agent" && args[1] === "prompt") {
+      promptArgs = args;
+      markPromptStarted?.();
+      return pending;
+    }
+    return exec(command, args, options);
+  };
+  const dispatch = runSubagents([{ name: "watch-pr-1", task: "/skill:watch-pr https://x/pull/1" }], {
     ...base,
+    exec: deferredExec,
     env: herdrEnv(),
     background: true,
   });
-  assert.equal(r.status, "started");
-  assert.equal(r.pane, "w1:p11");
-  const c = calls();
-  assert.ok(c.includes("agent prompt watch-pr-1 /skill:watch-pr https://x/pull/1"));
+  await promptStarted;
+  const outcome: any = await Promise.race([dispatch, new Promise((resolve) => setImmediate(() => resolve("pending")))]);
+  if (outcome === "pending") {
+    releasePrompt?.({ stdout: '{"result":{"type":"ok"}}', stderr: "", code: 0 });
+    await dispatch;
+  }
+  assert.notEqual(outcome, "pending");
+  assert.equal(outcome[0].status, "started");
+  assert.equal(outcome[0].pane, "w1:p11");
+  assert.ok(promptArgs.includes("--wait"));
+  assert.ok(!calls().some((l) => l.startsWith("pane close")));
+});
+
+async function runMonitor(mode = "report", extraEnv: Record<string, string> = {}, execOverride?: Exec) {
+  const env = herdrEnv(mode);
+  Object.assign(process.env, extraEnv);
+  const dir = mkdtempSync(join(work, "background-monitor-"));
+  const report = join(dir, "report.md");
+  await backgroundCore.monitorBackground(
+    "watch-pr-1",
+    "w1:p11",
+    fakeHerdr,
+    `Finish the task and write ${report}`,
+    report,
+    { ...base, env, ...(execOverride ? { exec: execOverride } : {}) },
+  );
+  return { report, c: calls() };
+}
+
+for (const state of ["done", "idle"]) {
+  test(`background monitor: ${state} preserves the report, notifies, then closes`, async () => {
+    const { report, c } = await runMonitor("report", { FAKE_AGENT_STATUS: state });
+    assert.equal(readFileSync(report, "utf8"), "REPORT from watch-pr-1\n");
+    const notification = c.findIndex((l) => l.startsWith("notification show"));
+    const close = c.findIndex((l) => l === "pane close w1:p11");
+    assert.ok(notification >= 0);
+    assert.ok(c[notification].includes(`Report: ${report}`), c.join("\n"));
+    assert.ok(c[notification].endsWith("--sound done"));
+    assert.ok(close > notification);
+  });
+}
+
+test("background monitor: blocked leaves the pane untouched", async () => {
+  const { c } = await runMonitor("blocked");
+  assert.ok(!c.some((l) => l.startsWith("notification show") || l.startsWith("pane close")));
+});
+
+for (const mode of ["silent", "whitespace"]) {
+  test(`background monitor: ${mode} report requests attention and keeps the pane`, async () => {
+    const { c } = await runMonitor(mode);
+    assert.ok(c.some((l) => l.startsWith("notification show") && l.endsWith("--sound request")));
+    assert.ok(!c.some((l) => l.startsWith("pane close")));
+  });
+}
+
+test("background monitor: prompt failure requests attention and keeps the pane", async () => {
+  const { c } = await runMonitor("prompt_error");
+  assert.ok(c.some((l) => l.startsWith("notification show") && l.endsWith("--sound request")));
   assert.ok(!c.some((l) => l.startsWith("pane close")));
+});
+
+test("background monitor: stalled fast completion still closes after its report", async () => {
+  const { report, c } = await runMonitor("stall");
+  assert.equal(readFileSync(report, "utf8"), "REPORT from watch-pr-1\n");
+  assert.ok(c.some((l) => l.startsWith("notification show")));
+  assert.ok(c.includes("pane close w1:p11"));
+});
+
+test("background monitor: notification failure keeps the pane and report", async () => {
+  const { report, c } = await runMonitor("report", { FAKE_NOTIFY_ERROR: "1" });
+  assert.equal(readFileSync(report, "utf8"), "REPORT from watch-pr-1\n");
+  assert.ok(!c.some((l) => l.startsWith("pane close")));
+});
+
+test("background monitor: close failure preserves the report and requests attention", async () => {
+  const { report, c } = await runMonitor("report", { FAKE_CLOSE_ERROR: "1" });
+  assert.equal(readFileSync(report, "utf8"), "REPORT from watch-pr-1\n");
+  const notifications = c.filter((l) => l.startsWith("notification show"));
+  assert.equal(notifications.length, 2);
+  assert.match(notifications[1], /could not close/);
+  assert.ok(notifications[1].endsWith("--sound request"));
+});
+
+test("background monitor: never inherits the originating abort signal", async () => {
+  const signals: (AbortSignal | undefined)[] = [];
+  const trackingExec: Exec = (command, args, options) => {
+    signals.push(options.signal);
+    return exec(command, args, options);
+  };
+  const controller = new AbortController();
+  controller.abort();
+  const env = herdrEnv();
+  const dir = mkdtempSync(join(work, "background-signal-"));
+  const report = join(dir, "report.md");
+  await backgroundCore.monitorBackground("watch-pr-1", "w1:p11", fakeHerdr, `Write ${report}`, report, {
+    ...base,
+    env,
+    exec: trackingExec,
+    signal: controller.signal,
+  });
+  assert.ok(signals.length > 0);
+  assert.ok(signals.every((signal) => signal === undefined));
+});
+
+test("background monitor: contains an unexpectedly rejected exec", async () => {
+  const attempted: string[] = [];
+  const rejectingExec: Exec = (_command, args) => {
+    attempted.push(args.join(" "));
+    return Promise.reject(new Error("unexpected exec failure"));
+  };
+  await assert.doesNotReject(runMonitor("report", {}, rejectingExec));
+  assert.ok(!attempted.some((line) => line.startsWith("pane close")));
 });
 
 test("blocked: the pane stays open and its screen comes back", async () => {
