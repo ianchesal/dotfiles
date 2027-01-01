@@ -104,7 +104,7 @@ export async function briefFor(task: string, dir: string, report: string | undef
     : "";
   const trimmed = task.trim();
   if (trimmed.startsWith("/") && !trimmed.includes("\n")) {
-    return closing ? `${trimmed}\n\n${closing}` : trimmed;
+    return closing ? `${trimmed} ${closing}` : trimmed;
   }
   const file = join(dir, "task.md");
   await writeFile(file, `${trimmed}\n${closing ? `\n---\n\n${closing}\n` : ""}`);
@@ -181,7 +181,7 @@ async function inPane(task: Task, name: string, pane: string, herdr: string, o: 
   if (o.background) {
     o.progress?.(`${name}: working in pane ${pane}`);
     void monitorBackground(name, pane, herdr, message, report, o);
-    return { name, status: "started", pane, report: `running on its own in pane ${pane}` };
+    return { name, status: "started", pane, report: `running on its own in pane ${pane}; report: ${report}` };
   }
 
   const promptArgs = ["agent", "prompt", name, message, "--wait"];
@@ -221,12 +221,16 @@ export async function monitorBackground(
   report: string,
   o: Options,
 ): Promise<void> {
-  const attention = async (body: string) => {
+  const label = async (text: string) => {
+    await o.exec(herdr, ["pane", "rename", pane, `${name}: ${text}`], {});
+  };
+  const attention = async (body: string, labelText = "needs attention") => {
     await o.exec(
       herdr,
       ["notification", "show", `${name} needs attention`, "--body", body, "--sound", "request"],
       {},
     );
+    await label(labelText);
   };
 
   try {
@@ -255,7 +259,9 @@ export async function monitorBackground(
       text = undefined;
     }
     if (!text) {
-      await attention(`${name} finished without a non-empty report at ${report}. Pane ${pane} remains open.`);
+      await attention(
+        `${name} stopped without a non-empty report at ${report}; it may be waiting on you; automatic cleanup has ended. Pane ${pane} remains open.`,
+      );
       return;
     }
 
@@ -264,11 +270,14 @@ export async function monitorBackground(
       ["notification", "show", `${name} finished`, "--body", `Report: ${report}`, "--sound", "done"],
       {},
     );
-    if (notified.code !== 0) return;
+    if (notified.code !== 0 || parse(notified.stdout)?.result?.shown !== true) {
+      await label("report ready");
+      return;
+    }
 
     const closed = await o.exec(herdr, ["pane", "close", pane], {});
     if (closed.code !== 0) {
-      await attention(`Report: ${report}; could not close pane ${pane}: ${errorText(closed)}`);
+      await attention(`Report: ${report}; could not close pane ${pane}: ${errorText(closed)}`, "close failed");
     }
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);

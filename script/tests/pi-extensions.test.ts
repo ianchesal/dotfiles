@@ -55,7 +55,7 @@ case "$1 \${2:-}" in
     echo "{\\"result\\":{\\"agent\\":{\\"agent_status\\":\\"$s\\"}}}" ;;
   "notification show")
     if [ "\${FAKE_NOTIFY_ERROR:-}" = 1 ]; then echo '{"error":{"code":"notify_failed","message":"cannot notify"}}' >&2; exit 1; fi
-    echo '{"result":{"type":"ok"}}' ;;
+    if [ "\${FAKE_NOTIFY_SHOWN:-}" = false ]; then echo '{"result":{"shown":false,"reason":"no_foreground_client"}}'; else echo '{"result":{"shown":true}}'; fi ;;
   "agent read") echo "last screen of $3" ;;
   *) echo "unexpected: $*" >&2; exit 2 ;;
 esac
@@ -76,7 +76,7 @@ const exec: Exec = (command, args, options) =>
 
 function herdrEnv(mode = "report") {
   process.env.FAKE_MODE = mode;
-  for (const key of ["FAKE_AGENT_STATUS", "FAKE_CLOSE_ERROR", "FAKE_NOTIFY_ERROR"]) delete process.env[key];
+  for (const key of ["FAKE_AGENT_STATUS", "FAKE_CLOSE_ERROR", "FAKE_NOTIFY_ERROR", "FAKE_NOTIFY_SHOWN"]) delete process.env[key];
   writeFileSync(log, "");
   return { HERDR_ENV: "1", HERDR_PANE_ID: "w1:p1", HERDR_BIN: fakeHerdr };
 }
@@ -99,6 +99,8 @@ test("agent names are valid herdr names and unique", () => {
 test("a slash command is sent as the message itself; prose goes through a brief file", async () => {
   const dir = mkdtempSync(join(work, "brief-"));
   assert.equal(await briefFor("/skill:watch-pr https://x/pull/1", dir, undefined), "/skill:watch-pr https://x/pull/1");
+  const command = await briefFor("/skill:review", dir, join(dir, "report.md"));
+  assert.ok(command.startsWith("/skill:review When you are done"));
   const msg = await briefFor("Review the diff.\nBe brief.", dir, join(dir, "report.md"));
   assert.match(msg, /^Read .*task\.md and carry out the task in it\.$/);
   const brief = readFileSync(join(dir, "task.md"), "utf8");
@@ -173,6 +175,7 @@ test("background: returns started while prompt --wait is pending", async () => {
   assert.notEqual(outcome, "pending");
   assert.equal(outcome[0].status, "started");
   assert.equal(outcome[0].pane, "w1:p11");
+  assert.ok(outcome[0].report.includes("report.md"));
   assert.ok(promptArgs.includes("--wait"));
   assert.ok(!calls().some((l) => l.startsWith("pane close")));
 });
@@ -215,6 +218,7 @@ for (const mode of ["silent", "whitespace"]) {
   test(`background monitor: ${mode} report requests attention and keeps the pane`, async () => {
     const { c } = await runMonitor(mode);
     assert.ok(c.some((l) => l.startsWith("notification show") && l.endsWith("--sound request")));
+    assert.ok(c.join("\n").includes("may be waiting on you; automatic cleanup has ended"));
     assert.ok(!c.some((l) => l.startsWith("pane close")));
   });
 }
@@ -222,6 +226,7 @@ for (const mode of ["silent", "whitespace"]) {
 test("background monitor: prompt failure requests attention and keeps the pane", async () => {
   const { c } = await runMonitor("prompt_error");
   assert.ok(c.some((l) => l.startsWith("notification show") && l.endsWith("--sound request")));
+  assert.ok(c.includes("pane rename w1:p11 watch-pr-1: needs attention"));
   assert.ok(!c.some((l) => l.startsWith("pane close")));
 });
 
@@ -232,9 +237,17 @@ test("background monitor: stalled fast completion still closes after its report"
   assert.ok(c.includes("pane close w1:p11"));
 });
 
-test("background monitor: notification failure keeps the pane and report", async () => {
+test("background monitor: notification failure labels the pane and preserves the report", async () => {
   const { report, c } = await runMonitor("report", { FAKE_NOTIFY_ERROR: "1" });
   assert.equal(readFileSync(report, "utf8"), "REPORT from watch-pr-1\n");
+  assert.ok(c.includes("pane rename w1:p11 watch-pr-1: report ready"));
+  assert.ok(!c.some((l) => l.startsWith("pane close")));
+});
+
+test("background monitor: shown false labels the pane and prevents closure", async () => {
+  const { report, c } = await runMonitor("report", { FAKE_NOTIFY_SHOWN: "false" });
+  assert.equal(readFileSync(report, "utf8"), "REPORT from watch-pr-1\n");
+  assert.ok(c.includes("pane rename w1:p11 watch-pr-1: report ready"));
   assert.ok(!c.some((l) => l.startsWith("pane close")));
 });
 
@@ -245,6 +258,7 @@ test("background monitor: close failure preserves the report and requests attent
   assert.equal(notifications.length, 2);
   assert.match(notifications[1], /could not close/);
   assert.ok(notifications[1].endsWith("--sound request"));
+  assert.ok(c.includes("pane rename w1:p11 watch-pr-1: close failed"));
 });
 
 test("background monitor: never inherits the originating abort signal", async () => {
