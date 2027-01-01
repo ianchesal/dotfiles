@@ -25,12 +25,25 @@ personal retrospective, saved to his Obsidian Reflections folder.
 **Recommended cadence:** Monthly, on the 1st  
 **Ad-hoc trigger:** After major life events (health scares, career shifts, relationship stress, gear/hobby transitions)
 
-**Paths:**
+**Paths:** the vault location differs per machine, so it comes from `config.md` in the
+same directory as this `SKILL.md` (`~/.claude/skills/sentiment-analysis/config.md`).
+That file is machine-local: it lives only in the deployed skill directory, never in the
+dotfiles repo. `config.example.md` beside this file shows the format.
+
+Read `config.md` before Step 1 and take `VAULT_PATH` from it. If it is missing or has
+no `VAULT_PATH`, fall back to the default below and say you did so.
+
 ```
-Daily notes:   \\synology01\ian\Obsidian\Personal\Daily\YYYY\MM-MonthName\YYYY-MM-DD.md
-Output folder: \\synology01\ian\Obsidian\Personal\Reflections\
-Output file:   {YYYY-MM-DD}-sentiment-analysis.md  (use today's date)
+VAULT_PATH default: \\synology01\ian\Obsidian\Personal
+Daily notes:        {VAULT_PATH}/Daily/YYYY/MM-MonthName/YYYY-MM-DD.md
+Output folder:      {VAULT_PATH}/Reflections/
+Output file:        {YYYY-MM-DD}-sentiment-analysis.md  (use today's date)
 ```
+
+Use the path separator that `VAULT_PATH` itself uses. If the daily notes folder can't
+be read (the default UNC path can't be opened from a Linux or WSL shell, for example),
+stop and tell Ian to set `VAULT_PATH` in `config.md` by copying `config.example.md`.
+Don't go looking for the vault somewhere else.
 
 Month folder names: `01-January`, `02-February`, `03-March`, etc.
 
@@ -132,9 +145,9 @@ generated: {today's date}
 ## Step 4: Save and Confirm
 
 1. Ensure the Reflections folder exists — create it if not:
-   `\\synology01\ian\Obsidian\Personal\Reflections\`
+   `{VAULT_PATH}/Reflections/`
 2. Write the file using `Filesystem:write_file` to:
-   `\\synology01\ian\Obsidian\Personal\Reflections\{YYYY-MM-DD}-sentiment-analysis.md`
+   `{VAULT_PATH}/Reflections/{YYYY-MM-DD}-sentiment-analysis.md`
    where the date is today's date
 3. Confirm to Ian:
    - File path written
@@ -152,7 +165,8 @@ generated: {today's date}
 - If a section genuinely doesn't have enough signal, say so briefly rather than padding.
 - The synthesis paragraph should feel like something a trusted friend who read every
   entry would say — not a therapist's summary, not a performance review.
-- This skill works in any Claude interface where the Filesystem MCP is connected.
+- This skill works in any Claude interface where the Filesystem MCP is connected, and
+  in Claude Code, where the built-in file tools (Glob, Read, Write) do the same job.
   It does not require an API call or artifact — Claude writes the analysis directly.
 
 ## Obsidian Date Links
