@@ -90,7 +90,13 @@
       }
     },
     "friendly-snippets": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "7a1c9f7897a4eb078b157a04c7af81e5869215b1"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -164,7 +170,13 @@
       }
     },
     "mason-lspconfig.nvim": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "761d376b5fbe6b21f659432ffadc1205c660176c"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -186,7 +198,13 @@
       }
     },
     "mini.ai": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "813d10a43d5d4eda4816e6a27eb6bf6250f75ea8"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -194,7 +212,13 @@
       }
     },
     "mini.align": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "b66a8300762ba0ec34236c995f6d45031f9d089c"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -202,7 +226,13 @@
       }
     },
     "mini.diff": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "92385df93f81a0934e50c03615865041bc074b28"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -210,7 +240,13 @@
       }
     },
     "mini.hipatterns": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "012ae1f3070ad47973d09c730091be2ee4bef09c"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -232,7 +268,13 @@
       }
     },
     "mini.pairs": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "e332261859814c307e72458222070f84b6d6f4e8"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -240,7 +282,13 @@
       }
     },
     "mini.surround": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "77f376bdebb3440ad13bc40b48062b29bccb7577"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
@@ -507,7 +555,13 @@
       }
     },
     "vim-tmux-navigator": {
-      "observed": [],
+      "observed": [
+        {
+          "first_seen": 1798845952,
+          "first_seen_iso": "2027-01-01T23:25:52Z",
+          "rev": "fb217852efb294a50a10507fc8d53709696b6e23"
+        }
+      ],
       "pin": {
         "pinned_at": "2027-01-01T22:49:56Z",
         "pinned_at_epoch": 1798843796,
