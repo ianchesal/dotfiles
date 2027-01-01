@@ -14,7 +14,7 @@ local function git(args, cwd)
 end
 
 function M.fetch(dir)
-  return git({ "fetch", "--quiet", "--tags", "origin" }, dir)
+  return git({ "fetch", "--quiet", "--tags", "--force", "origin" }, dir)
 end
 
 -- Default branch: origin/HEAD may be absent in vim.pack's blobless clones —

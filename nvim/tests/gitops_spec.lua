@@ -56,5 +56,17 @@ sh({ "git", "checkout", "-q", "--detach", ancient })
 assert(gitops.checked_out_rev(dir) == ancient, "detached HEAD reports the checked-out commit")
 assert(gitops.head_rev(dir, "main") == recent, "branch tip is unaffected by the detached checkout")
 
+-- fetch survives an upstream moving a tag (folke's plugins move `stable` on
+-- every release). Without --force git rejects the tag and exits 1, which the
+-- updater reads as a failed fetch, freezing the plugin at its pin.
+local clone = vim.fn.tempname()
+sh({ "git", "tag", "stable", ancient })
+sh({ "git", "clone", "-q", dir, clone })
+sh({ "git", "tag", "-f", "stable", recent })
+local _, ferr = gitops.fetch(clone)
+assert(ferr == nil, "moved tag must not fail the fetch: " .. tostring(ferr))
+assert(sh({ "git", "-C", clone, "rev-parse", "stable" }) == recent, "moved tag is followed")
+vim.fn.delete(clone, "rf")
+
 vim.fn.delete(dir, "rf")
 print("gitops_spec OK")
