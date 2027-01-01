@@ -1011,7 +1011,11 @@ This file provides guidance to AI agents working on this repository.
     for a report file; the tool returns the report and closes the pane, or
     keeps the pane and returns its screen when the agent is `blocked` or wrote
     no report. `background: true` returns once the agent is prompted (the PR
-    watcher). Outside herdr it runs `pi -p --no-session` instead. A prompt
+    watcher). Its parent-owned monitor waits without the tool call's abort
+    signal, then preserves a non-empty report, notifies Ian with its path, and
+    closes the pane after `done` or `idle`; blocked, failed, and incomplete
+    agents keep theirs. This cleanup lasts only while the launching pi session
+    remains alive. Outside herdr it runs `pi -p --no-session` instead. A prompt
     that finishes inside herdr's five-second activity window comes back
     `agent_prompt_stalled`, which is read as settled, not failed. Logic in
     `core.ts` (no pi imports, erasable TypeScript only); tests:

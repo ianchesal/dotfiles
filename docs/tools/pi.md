@@ -57,7 +57,9 @@ in `pi/settings.json`.
 
 - Sub-agents (superpowers' subagent workflows, `spec-review`, PR watchers) run
   as pi agents in herdr panes beside the caller, so you can watch and answer them. A
-  finished one closes its pane; one that stops on a question keeps it
+  foreground one closes its pane after returning its report. A successful background one
+  writes a report, notifies you with its path, and closes its pane; blocked or incomplete ones
+  keep theirs. Background cleanup lasts only while the launching pi session remains alive
 - Opening a PR from pi starts a `watch-pr-<number>` pi in a side pane
 - `add-worktree.sh` and `open-worktree.sh` start pi by default on personal
   machines and claude on work machines; `add-worktree.sh` also takes
