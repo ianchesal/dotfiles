@@ -21,6 +21,15 @@ plugin-update:
     # installed packages (those need MasonUpdateAll + its completion autocmd).
     nvim --headless "+MasonUpdate" +qa
 
+# Move installed plugins to the revs pinned in pins.json, without advancing any pin
+sync:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    command -v nvim >/dev/null || exit 0
+    # -u NONE for the same reason as plugin-update above.
+    nvim --headless -u NONE -l "$REPO/nvim/scripts/sync.lua"
+    printf '\n' >&2
+
 # Preview which plugin updates are eligible, without applying them
 outdated:
     @nvim --headless -u NONE -l "$REPO/nvim/scripts/update.lua" --dry-run
@@ -68,7 +77,7 @@ mason-outdated:
       -c "luafile $REPO/nvim/scripts/mason_prune.lua" -c qa
     printf '\n' >&2
 
-# Run the nvim machinery tests (delay, gitops, loader)
+# Run the nvim machinery tests (delay, gitops, loader, sync)
 test:
     #!/usr/bin/env bash
     set -euo pipefail

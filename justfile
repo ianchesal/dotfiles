@@ -46,8 +46,9 @@ default:
 
 # Update everything that can be (safely) updated. nvim::update is deliberately excluded --
 # dfu runs it only on dads-gaming-pc (see docs/chezmoi-workflows.md) to avoid racing
-# concurrent `just nvim::update` runs into conflicting pins.json commits.
-update: brew::update asdf::update rust::update claude::update herdr::skill pi::update git::update gcloud::update ytdlp::update gem::cleanup ssh::sync
+# concurrent `just nvim::update` runs into conflicting pins.json commits. nvim::sync is the
+# other half: it moves this machine's clones to the committed pins and never writes them.
+update: brew::update asdf::update rust::update claude::update herdr::skill pi::update git::update gcloud::update ytdlp::update gem::cleanup ssh::sync nvim::sync
 
 # Install the asdf-managed runtimes, Rust toolchain first
 install-runtimes: rust::install asdf::install

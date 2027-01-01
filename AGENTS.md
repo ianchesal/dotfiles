@@ -170,11 +170,12 @@ This file provides guidance to AI agents working on this repository.
 - Run the shell script tests: `just test-scripts`; those plus the nvim specs: `just test`
 - Update configurations: `just update`
 - Update Neovim plugins (30-day delayed): `just nvim::update`
+- Move installed Neovim plugins to the committed pins, advancing nothing: `just nvim::sync` (also runs in the `update` fan-out, so `dfu` covers it)
 - Preview eligible Neovim plugin updates without applying: `just nvim::outdated`
 - Check and commit Neovim dependency updates: `just nvim::commit`
 - Remove Mason packages no longer wanted by the config: `just nvim::mason-prune` (runs automatically as the last step of `nvim::update`)
 - Preview which Mason packages would be pruned: `just nvim::mason-outdated`
-- Run Neovim machinery tests: `nvim --headless -u NONE -l nvim/tests/<name>_spec.lua` (delay, gitops, loader)
+- Run Neovim machinery tests: `nvim --headless -u NONE -l nvim/tests/<name>_spec.lua` (delay, gitops, loader, sync)
 - Preview the prompt across paths, git states and exit codes: `just ohmyposh::preview`
 - Reload tmux config in all sessions: `just tmux::reload`
 - Update zsh plugins: `zinit self-update && zinit update` (also run by `dfu`)
@@ -439,6 +440,7 @@ This file provides guidance to AI agents working on this repository.
   - `config()`: plain `setup()` calls + `vim.keymap.set` — NO lazy.nvim idioms (`dependencies`/`event`/`keys`/`cmd`/`build`/`opts` spec fields)
 - Updates are delayed by first-observed timestamps: `./nvim/pins.json` is authoritative (GENERATED — never hand-edit); `./nvim/nvim-pack-lock.json` is vim.pack's derived lockfile; both must agree and travel in one commit (`just nvim::commit` enforces consistency)
 - Update machinery: `./nvim/lua/pack/` (delay.lua pure core, gitops.lua git layer, loader.lua) + `./nvim/scripts/update.lua`; tests in `./nvim/tests/*_spec.lua`
+- **Pulling new pins does not move installed plugins**: `vim.pack.add` ignores a changed `version` for a clone already on disk. `dfu` runs `nvim::update` on `dads-gaming-pc` only, so every other machine depends on `nvim::sync` (`./nvim/scripts/sync.lua`) to follow the pins. It never writes `pins.json`, and it refreshes treesitter parsers
 - The updater MUST run with `-u NONE` — init.lua pre-registering vim.pack specs would freeze update targets (re-adds are no-ops)
 - A plugin spec with no pin entry is a hard startup error; `just nvim::update` is the only path that creates pins (never fall back to branch tips)
 - Adding a plugin: new spec file, then `just nvim::update` to bootstrap its delayed pin; removing: delete the spec file, then clean up pin/lockfile entries and the on-disk clone

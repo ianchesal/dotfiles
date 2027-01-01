@@ -59,6 +59,7 @@ targets.
 - `~/.config/nvim` is a chezmoi `symlink_` entry pointing at this directory, so
   edits here are instantly live and nothing needs installing
 - `just nvim::update` — apply eligible plugin updates / bootstrap pins for new specs
+- `just nvim::sync` — move installed plugins to the committed pins without advancing any (part of `just update`)
 - `just nvim::outdated` — preview eligible updates without applying
 - `just nvim::commit` — verify pins.json/nvim-pack-lock.json consistency and commit them together
 
@@ -73,6 +74,7 @@ lockfile entries, and delete the on-disk clone. See the
 nvim --headless -u NONE -l nvim/tests/delay_spec.lua
 nvim --headless -u NONE -l nvim/tests/gitops_spec.lua
 nvim --headless -u NONE -l nvim/tests/loader_spec.lua
+nvim --headless -u NONE -l nvim/tests/sync_spec.lua
 ```
 
 ## Code style

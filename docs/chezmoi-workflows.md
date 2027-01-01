@@ -70,8 +70,10 @@ near-simultaneously produces two "Deps updates" commits that bump
 `first_seen`/`pinned_at` timestamps — a generated-file merge conflict that
 can't be resolved by hand-editing (the files must never be hand-edited) except
 by dropping the redundant commit. `dads-gaming-pc` is the single source of
-truth for nvim plugin pins; every other machine just picks up the committed
-result via its normal `dfu` pull.
+truth for nvim plugin pins. Every other machine gets the committed pins from its
+normal `dfu` pull, and `nvim::sync` (part of `just update`) then moves the
+installed plugins to them: Neovim does not do that itself for a plugin already
+on disk.
 
 Two guards are retained from the original function and must not be dropped:
 
@@ -205,6 +207,7 @@ the file, the second is what `apply` would change.
 
 ```bash
 just nvim::update      # 30-day delayed pin updates, then mason prune
+just nvim::sync        # move installed plugins to the committed pins, advance nothing
 just nvim::outdated    # preview eligible updates
 just nvim::commit      # commit pins.json + lockfile together
 ```
