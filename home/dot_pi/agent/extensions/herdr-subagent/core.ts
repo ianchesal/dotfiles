@@ -104,7 +104,7 @@ export async function briefFor(task: string, dir: string, report: string | undef
     : "";
   const trimmed = task.trim();
   if (trimmed.startsWith("/") && !trimmed.includes("\n")) {
-    return closing ? `${trimmed}\n\n${closing}` : trimmed;
+    return closing ? `${trimmed} ${closing}` : trimmed;
   }
   const file = join(dir, "task.md");
   await writeFile(file, `${trimmed}\n${closing ? `\n---\n\n${closing}\n` : ""}`);
@@ -160,7 +160,7 @@ export async function runSubagents(tasks: Task[], o: Options): Promise<Result[]>
 
 async function inPane(task: Task, name: string, pane: string, herdr: string, o: Options): Promise<Result> {
   const dir = await mkdtemp(join(o.tmpdir, "pi-subagent-"));
-  const report = o.background ? undefined : join(dir, "report.md");
+  const report = join(dir, "report.md");
   const args = ["agent", "start", name, "--kind", "pi", "--pane", pane, "--timeout", String(START_TIMEOUT_MS)];
   if (o.model) args.push("--", "--model", o.model);
   o.progress?.(`${name}: starting pi in pane ${pane}`);
@@ -178,17 +178,19 @@ async function inPane(task: Task, name: string, pane: string, herdr: string, o: 
   }
 
   const message = await briefFor(task.task, dir, report);
-  const promptArgs = ["agent", "prompt", name, message];
-  if (!o.background) promptArgs.push("--wait");
+  if (o.background) {
+    o.progress?.(`${name}: working in pane ${pane}`);
+    void monitorBackground(name, pane, herdr, message, report, o);
+    return { name, status: "started", pane, report: `running on its own in pane ${pane}; report: ${report}` };
+  }
+
+  const promptArgs = ["agent", "prompt", name, message, "--wait"];
   o.progress?.(`${name}: working in pane ${pane}`);
   const prompted = await o.exec(herdr, promptArgs, { signal: o.signal });
   // A sub-agent that finishes or fails inside herdr's five-second activity
   // window reports as stalled; its state below says which.
   if (prompted.code !== 0 && errorCode(prompted) !== "agent_prompt_stalled") {
     return { name, status: "failed", pane, report: `could not prompt pi: ${errorText(prompted)}` };
-  }
-  if (o.background) {
-    return { name, status: "started", pane, report: `running on its own in pane ${pane}` };
   }
 
   const state = parse((await o.exec(herdr, ["agent", "get", name], { signal: o.signal })).stdout)?.result?.agent
@@ -209,6 +211,82 @@ async function inPane(task: Task, name: string, pane: string, herdr: string, o: 
   }
   await o.exec(herdr, ["pane", "close", pane], { signal: o.signal });
   return { name, status: "done", report: text };
+}
+
+export async function monitorBackground(
+  name: string,
+  pane: string,
+  herdr: string,
+  message: string,
+  report: string,
+  o: Options,
+): Promise<void> {
+  const label = async (text: string) => {
+    await o.exec(herdr, ["pane", "rename", pane, `${name}: ${text}`], {});
+  };
+  const attention = async (body: string, labelText = "needs attention") => {
+    await o.exec(
+      herdr,
+      ["notification", "show", `${name} needs attention`, "--body", body, "--sound", "request"],
+      {},
+    );
+    await label(labelText);
+  };
+
+  try {
+    const prompted = await o.exec(herdr, ["agent", "prompt", name, message, "--wait"], {});
+    if (prompted.code !== 0 && errorCode(prompted) !== "agent_prompt_stalled") {
+      await attention(`Could not prompt ${name}: ${errorText(prompted)}; pane ${pane} remains open.`);
+      return;
+    }
+
+    const got = await o.exec(herdr, ["agent", "get", name], {});
+    if (got.code !== 0) {
+      await attention(`Could not read ${name}'s state: ${errorText(got)}; pane ${pane} remains open.`);
+      return;
+    }
+    const state = parse(got.stdout)?.result?.agent?.agent_status;
+    if (state === "blocked") return;
+    if (state !== "done" && state !== "idle") {
+      await attention(`${name} settled in unexpected state ${state ?? "unknown"}. Pane ${pane} remains open.`);
+      return;
+    }
+
+    let text: string | undefined;
+    try {
+      text = (await readFile(report, "utf8")).trim();
+    } catch {
+      text = undefined;
+    }
+    if (!text) {
+      await attention(
+        `${name} stopped without a non-empty report at ${report}; it may be waiting on you; automatic cleanup has ended. Pane ${pane} remains open.`,
+      );
+      return;
+    }
+
+    const notified = await o.exec(
+      herdr,
+      ["notification", "show", `${name} finished`, "--body", `Report: ${report}`, "--sound", "done"],
+      {},
+    );
+    if (notified.code !== 0 || parse(notified.stdout)?.result?.shown !== true) {
+      await label("report ready");
+      return;
+    }
+
+    const closed = await o.exec(herdr, ["pane", "close", pane], {});
+    if (closed.code !== 0) {
+      await attention(`Report: ${report}; could not close pane ${pane}: ${errorText(closed)}`, "close failed");
+    }
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    try {
+      await attention(`Background cleanup failed for ${name}: ${detail}; pane ${pane} remains open.`);
+    } catch {
+      // The pane and any report remain untouched when even notification fails.
+    }
+  }
 }
 
 async function tail(name: string, herdr: string, o: Options): Promise<string> {

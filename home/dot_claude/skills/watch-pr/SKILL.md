@@ -211,8 +211,12 @@ skill asked to re-arm until merged or closed), or when Ian says stop:
 
 - Stop the waiter if it is still running.
 - Close the `pr-checks` pane you created. A pi watcher session started with
-  `background: true` then says it is done; Ian closes its pane, or the session
-  that started it does once it has read the summary.
+  `background: true` writes its final report; the launching extension notifies
+  Ian with its path and closes the watcher pane after successful completion.
+  If that notification cannot be shown, the extension labels the pane `report
+  ready` and keeps it. Blocked or incomplete watchers keep their pane, as do
+  watchers whose launching pi session has exited. A pause for input ends that
+  watcher's automatic cleanup; Ian closes these panes after reviewing them.
 - Set STATUS.md to done, with the outcome.
 - Summarize in a few lines: the fixes pushed (commit URLs), the threads
   answered, and anything still left for Ian.

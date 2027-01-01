@@ -25,7 +25,7 @@ export default function (pi: ExtensionAPI) {
       "Delegate tasks to fresh pi sub-agents with their own context windows.",
       "Inside herdr each sub-agent is a pi session in its own pane beside yours that Ian can watch; outside herdr it runs headless.",
       "Give `task` (and optionally `name`, `cwd`) for one sub-agent, or `tasks` for several in parallel.",
-      "Returns each sub-agent's final report. With background=true it returns once they have started, and leaves them running (herdr only).",
+      "Returns each sub-agent's final report. With background=true it returns once they have started with the report path; successful agents close their pane after a shown notification, while blocked, incomplete, or unnotified agents keep a labeled pane (herdr only).",
     ].join(" "),
     promptSnippet: "Delegate work to sub-agents in herdr panes (parallel or background)",
     promptGuidelines: [
