@@ -174,7 +174,8 @@ function dotfiles_update() {
   # that bump pins.json/nvim-pack-lock.json to the same revs but with
   # different first_seen/pinned_at timestamps -- a generated-file merge
   # conflict that can only be fixed by dropping the redundant commit.
-  if [[ "$(hostname)" == "dads-gaming-pc" ]]; then
+  # Lowercased because WSL reports whatever case Windows has (Dads-Gaming-PC).
+  if [[ "${(L)$(hostname)}" == "dads-gaming-pc" ]]; then
     just --justfile "$REPO/justfile" nvim::update
     if ! git -C "$REPO" diff --quiet -- $PINS 2>/dev/null; then
       echo "\033[1;33m==> Neovim plugins were updated, committing...\033[0m"
