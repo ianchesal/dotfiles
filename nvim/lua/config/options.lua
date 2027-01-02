@@ -108,6 +108,7 @@ g.markdown_recommended_style = 0
 opt.autoread = true
 opt.breakindent = true
 opt.visualbell = true
+opt.modeline = false -- Don't let files set options through vim:/ex: modelines
 
 if vim.env.SSH_CONNECTION then
   -- Over ssh the clipboard that matters is the client's, so yanks are sent to
